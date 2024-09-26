@@ -1,12 +1,14 @@
 ﻿using OpenQA.Selenium;
 using SeleniumUndetectedChromeDriver;
 using OpenQA.Selenium.Chrome;
+using QuickEPUB;
 
 namespace WebScrape
 {
     public class NovelSite
     {
         public required string Novel { get; set; }
+        public string? Author { get; set; }
         public required string URL { get; set; }
         public required bool IsEnabled { get; set; }
         public bool RunOnce { get; set; }
@@ -35,10 +37,10 @@ namespace WebScrape
             //Call the chromedriver created in bin folder
             var driverExecutablePath = $@"chromedriver.exe";
 
+            var ePUB = new Epub(this.Novel, this.Author);
+
             using (var driver = UndetectedChromeDriver.Create(driverExecutablePath: driverExecutablePath))
             {
-
-
                 driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(30);
 
 
@@ -55,7 +57,7 @@ namespace WebScrape
 
                 driver.Navigate().GoToUrl(currentURL);// = currentURL;
 
-                var folderName = novelToParse.Novel + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                var folderName = DateTime.Now.ToString("yyyyMMdd-HHmmss") +  "-" + novelToParse.Novel;
 
                 var novelDirectory = System.IO.Directory.CreateDirectory(folderName);
 
@@ -92,6 +94,8 @@ namespace WebScrape
 
                         var bodyHTML = xhtmlStart + bodyTxt.GetAttribute("innerHTML") + xhtmlEnd;
 
+                        ePUB.AddSection(fileName, bodyTxt.GetAttribute("innerHTML"));
+
                         File.WriteAllText(novelDirectory.FullName + $"\\{fileName}.xhtml", bodyHTML);
 
                         Thread.Sleep(5000);
@@ -122,7 +126,10 @@ namespace WebScrape
                     chapterLoop++;
                 }
 
-                //driver.Quit();
+                using (var fs = new FileStream($"{folderName}.epub", FileMode.Create))
+                {
+                    ePUB.Export(fs);
+                }
 
             }
 

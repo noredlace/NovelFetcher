@@ -11,6 +11,7 @@ namespace WebScrape
             this.NovelSites.Add(new NovelSite
             {
                 Novel = "Reaper",
+                Author = "Unknown",
                 URL = "https://hennoveltranslations.com/episodes/reaper-of-the-drifting-moon-chapter-461",
                 IsEnabled = false,
                 RunOnce = false,
@@ -23,6 +24,7 @@ namespace WebScrape
             this.NovelSites.Add(new NovelSite
             {
                 Novel = "LoneSF",
+                Author = "Unknown",
                 URL = "https://genesistudio.com/viewer/723",
                 IsEnabled = false,
                 RunOnce = false,
@@ -56,6 +58,7 @@ namespace WebScrape
             this.NovelSites.Add(new NovelSite
             {
                 Novel = "MonstruousGenius",
+                Author = "Unknown",
                 URL = "https://woopread.com/series/i-was-mistaken-as-a-monstrous-genius-actor/chapter-1",
                 IsEnabled = false,
                 RunOnce = false,
@@ -68,6 +71,7 @@ namespace WebScrape
             this.NovelSites.Add(new NovelSite
             {
                 Novel = "MonstruousGenius2",
+                Author = "Unknown",
                 URL = "https://novelmx.com/manga/i-was-mistaken-as-a-monstrous-genius-actor/chapter-1/",
                 IsEnabled = false,
                 RunOnce = false,
@@ -80,6 +84,7 @@ namespace WebScrape
             this.NovelSites.Add(new NovelSite
             {
                 Novel = "AcademyWeaponReplicator",
+                Author = "Unknown",
                 URL = "https://www.dreambigtl.com/2024/02/awr-chapter-0-prologue.html",
                 IsEnabled = false,
                 RunOnce = false,
@@ -92,6 +97,7 @@ namespace WebScrape
             this.NovelSites.Add(new NovelSite
             {
                 Novel = "IronBloodSwordHound",
+                Author = "Unknown",
                 URL = "https://www.lightnovelworld.com/novel/the-return-of-the-iron-blood-sword-hound-1656/chapter-1",
                 IsEnabled = true,
                 RunOnce = false,
@@ -104,6 +110,7 @@ namespace WebScrape
             this.NovelSites.Add(new NovelSite
             {
                 Novel = "",
+                Author = "",
                 URL = "",
                 IsEnabled = false,
                 RunOnce = false,
