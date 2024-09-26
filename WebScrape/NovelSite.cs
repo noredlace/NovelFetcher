@@ -1,0 +1,131 @@
+﻿using OpenQA.Selenium;
+using SeleniumUndetectedChromeDriver;
+using OpenQA.Selenium.Chrome;
+
+namespace WebScrape
+{
+    public class NovelSite
+    {
+        public required string Novel { get; set; }
+        public required string URL { get; set; }
+        public required bool IsEnabled { get; set; }
+        public bool RunOnce { get; set; }
+        public int Loop { get; set; }
+        public string? TitleXPath { get; set; }
+        public string? BodyXPath { get; set; }
+        public string? NextButtonXPath { get; set; }
+        public string? TitleClassName { get; set; }
+        public string? BodyClassName { get; set; }
+        public string? TitleID { get; set; }
+        public string? BodyID { get; set; }
+        public string? CSS { get; set; }
+
+        public string ReplaceInvalidChars(string filename)
+        {
+            return string.Join("-", filename.Split(Path.GetInvalidFileNameChars()));
+        }
+
+        public void ScrapeWebNovel()
+        {
+
+            //Should create the OpenQA Selenium Driver in Bin
+            var chromeDriver = new ChromeDriver();
+            chromeDriver.Quit();
+
+            //Call the chromedriver created in bin folder
+            var driverExecutablePath = $@"chromedriver.exe";
+
+            using (var driver = UndetectedChromeDriver.Create(driverExecutablePath: driverExecutablePath))
+            {
+
+
+                driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(30);
+
+
+                //var driverExecutablePath = $@"chromedriver.exe";
+
+                //using var driver = UndetectedChromeDriver.Create(
+                //    driverExecutablePath: driverExecutablePath);
+
+                //driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(30);
+
+                NovelSite novelToParse = this;
+
+                var currentURL = novelToParse.URL;
+
+                driver.Navigate().GoToUrl(currentURL);// = currentURL;
+
+                var folderName = novelToParse.Novel + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+
+                var novelDirectory = System.IO.Directory.CreateDirectory(folderName);
+
+                if (novelToParse.CSS != null)
+                {
+                    File.WriteAllText(novelDirectory.FullName + $"\\stylesheet.css", novelToParse.CSS);
+                }
+
+                var step = "";
+
+                var chapterLoop = 0;
+
+                while (chapterLoop <= novelToParse.Loop)
+                {
+                    try
+                    {
+                        step = "Title";
+                        var titleTxt = driver.FindElement(By.XPath(novelToParse.TitleXPath));
+
+                        var fileName = ReplaceInvalidChars(String.Format("{0:00000}", chapterLoop) + " - " + titleTxt.Text);
+
+                        step = "Body";
+                        var bodyTxt = driver.FindElement(By.XPath(novelToParse.BodyXPath));
+
+                        string xhtmlStart = $@"<?xml version='1.0' encoding='utf-8'?>
+<html xmlns=""http://www.w3.org/1999/xhtml"">
+<head>
+  <h1>{titleTxt.Text}</h1>
+</head>
+<body>";
+
+                        string xhtmlEnd = $@"</body>
+</html>";
+
+                        var bodyHTML = xhtmlStart + bodyTxt.GetAttribute("innerHTML") + xhtmlEnd;
+
+                        File.WriteAllText(novelDirectory.FullName + $"\\{fileName}.xhtml", bodyHTML);
+
+                        Thread.Sleep(5000);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"Error getting {step} on {driver.Url}. {ex.Message}");
+                    }
+
+                    if (novelToParse.RunOnce)
+                    {
+                        break;
+                    }
+
+                    try
+                    {
+                        step = "NextButton";
+                        var nextBtn = driver.FindElement(By.XPath(novelToParse.NextButtonXPath));
+
+                        nextBtn.Click();
+                    }
+                    catch
+                    {
+                        Console.WriteLine($"No Next Button Found. Assuming this is the last Chapter available {driver.Url}");
+                        break;
+                    }
+
+                    chapterLoop++;
+                }
+
+                //driver.Quit();
+
+            }
+
+        }
+    }
+}

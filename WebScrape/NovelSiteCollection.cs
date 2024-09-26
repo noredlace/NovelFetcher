@@ -1,0 +1,119 @@
+﻿
+namespace WebScrape
+{
+    public class NovelSiteCollection
+    {
+        public List<NovelSite> NovelSites = new List<NovelSite>();
+
+        public NovelSiteCollection() 
+        {
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "Reaper",
+                URL = "https://hennoveltranslations.com/episodes/reaper-of-the-drifting-moon-chapter-461",
+                IsEnabled = false,
+                RunOnce = false,
+                Loop = 600,
+                TitleXPath = "//div[@class='single-episode-title']//h1",
+                BodyXPath = "//div[@class='episode-content']",
+                NextButtonXPath = "//div[@class='next-episode']//a"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "LoneSF",
+                URL = "https://genesistudio.com/viewer/723",
+                IsEnabled = false,
+                RunOnce = false,
+                Loop = 600,
+                TitleXPath = "//html/body/div[1]/div[1]/div[1]/header/div/div/div[2]/div/p",
+                BodyXPath = "//html/body/div[1]/div[1]/div[2]/div/div/div/div[1]",
+                NextButtonXPath = "//html/body/div[1]/div[1]/div[2]/footer/div/div/div/div/a[2]",
+                CSS = @"    .blue-box {
+      border-style: solid;
+      border-width: thick;
+      border-color: blue;
+      margin: auto;
+      width: 50%;
+    }	
+    
+    .silver-text {
+      border-style: solid;
+      border-width: thick;
+      border-color: silver;
+      margin: auto;
+    }
+
+    .gold-text {
+      border-style: solid;
+      border-width: thick;
+      border-color: gold;
+      margin: auto;
+    }"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "MonstruousGenius",
+                URL = "https://woopread.com/series/i-was-mistaken-as-a-monstrous-genius-actor/chapter-1",
+                IsEnabled = false,
+                RunOnce = false,
+                Loop = 500,
+                TitleXPath = "//input[@id=\"wp-manga-current-chap\"]",
+                BodyXPath = "//div[@class=\"reading-content\"]",
+                NextButtonXPath = "//div[@class=\"nav-next \"]//a"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "MonstruousGenius2",
+                URL = "https://novelmx.com/manga/i-was-mistaken-as-a-monstrous-genius-actor/chapter-1/",
+                IsEnabled = false,
+                RunOnce = false,
+                Loop = 500,
+                TitleXPath = "//h1[@id='chapter-heading']",
+                BodyXPath = "//div[@class='reading-content']",
+                NextButtonXPath = "//div[@class='nav-next ']//a"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "AcademyWeaponReplicator",
+                URL = "https://www.dreambigtl.com/2024/02/awr-chapter-0-prologue.html",
+                IsEnabled = false,
+                RunOnce = false,
+                Loop = 300,
+                TitleXPath = "//h1[@class=\"entry-title\"]",
+                BodyXPath = "//div[@id=\"post-body\"]",
+                NextButtonXPath = "//a[text() = \"Next Chapter\"]"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "IronBloodSwordHound",
+                URL = "https://www.lightnovelworld.com/novel/the-return-of-the-iron-blood-sword-hound-1656/chapter-1",
+                IsEnabled = true,
+                RunOnce = false,
+                Loop = 1000,
+                TitleXPath = "//span[@class='chapter-title']",
+                BodyXPath = "//div[@id='chapter-container']",
+                NextButtonXPath = "//a[@class='button nextchap ']"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "",
+                URL = "",
+                IsEnabled = false,
+                RunOnce = false,
+                Loop = 1000,
+                TitleXPath = "",
+                BodyXPath = "",
+                NextButtonXPath = ""
+            });
+        }
+    }
+
+
+}
