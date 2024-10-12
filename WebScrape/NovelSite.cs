@@ -2,14 +2,18 @@
 using SeleniumUndetectedChromeDriver;
 using OpenQA.Selenium.Chrome;
 using QuickEPUB;
+using System.Net;
+using System.Drawing.Imaging;
+using System.Drawing;
 
 namespace WebScrape
 {
     public class NovelSite
     {
         public required string Novel { get; set; }
-        public string? Author { get; set; }
+        public required string Author { get; set; }
         public required string URL { get; set; }
+        public required string CoverImageURL {  get; set; }
         public required bool IsEnabled { get; set; }
         public bool RunOnce { get; set; }
         public int Loop { get; set; }
@@ -27,17 +31,28 @@ namespace WebScrape
             return string.Join("-", filename.Split(Path.GetInvalidFileNameChars()));
         }
 
+        public void SaveImage(string imageUrl, string filename, ImageFormat format)
+        {
+            WebClient client = new WebClient();
+            Stream stream = client.OpenRead(imageUrl);
+            Bitmap bitmap; bitmap = new Bitmap(stream);
+
+            if (bitmap != null)
+            {
+                bitmap.Save(filename, format);
+            }
+
+            stream.Flush();
+            stream.Close();
+            client.Dispose();
+        }
+
         public void ScrapeWebNovel()
         {
-
-            //Should create the OpenQA Selenium Driver in Bin
-            var chromeDriver = new ChromeDriver();
-            chromeDriver.Quit();
-
             //Call the chromedriver created in bin folder
             var driverExecutablePath = $@"chromedriver.exe";
 
-            var ePUB = new Epub(this.Novel, this.Author);
+            var retPub = new Epub(this.Novel, this.Author);
 
             using (var driver = UndetectedChromeDriver.Create(driverExecutablePath: driverExecutablePath))
             {
@@ -61,10 +76,35 @@ namespace WebScrape
 
                 var novelDirectory = System.IO.Directory.CreateDirectory(folderName);
 
+                if (novelToParse.CoverImageURL != null)
+                {
+                    var coverTitle = $"<h1>{novelToParse.Novel}</h1>";
+
+                    SaveImage(novelToParse.CoverImageURL, "cover.jpg", ImageFormat.Jpeg);
+
+                    using (var jpgStream = new FileStream("cover.jpg", FileMode.Open))
+                    {
+                        retPub.AddResource("cover.jpg", EpubResourceType.JPEG, jpgStream);
+                    }
+
+                    var coverImage = $"<div><img src='cover.jpg'</div>";
+
+                    retPub.AddSection("Cover", coverImage);
+
+                }
+
                 if (novelToParse.CSS != null)
                 {
                     File.WriteAllText(novelDirectory.FullName + $"\\stylesheet.css", novelToParse.CSS);
+
+                    File.WriteAllText($"style.css", novelToParse.CSS);
+
+                    using (var cssSteam = new FileStream("style.css", FileMode.Open))
+                    {
+                        retPub.AddResource("style.css", EpubResourceType.CSS, cssSteam);
+                    }
                 }
+
 
                 var step = "";
 
@@ -94,7 +134,7 @@ namespace WebScrape
 
                         var bodyHTML = xhtmlStart + bodyTxt.GetAttribute("innerHTML") + xhtmlEnd;
 
-                        ePUB.AddSection(fileName, bodyTxt.GetAttribute("innerHTML"));
+                        retPub.AddSection(fileName, bodyTxt.GetAttribute("innerHTML"));
 
                         File.WriteAllText(novelDirectory.FullName + $"\\{fileName}.xhtml", bodyHTML);
 
@@ -128,7 +168,7 @@ namespace WebScrape
 
                 using (var fs = new FileStream($"{folderName}.epub", FileMode.Create))
                 {
-                    ePUB.Export(fs);
+                    retPub.Export(fs);
                 }
 
             }
