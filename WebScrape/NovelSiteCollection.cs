@@ -105,12 +105,26 @@ namespace WebScrape
                 Author = "Unknown",
                 URL = "https://www.lightnovelworld.com/novel/the-return-of-the-iron-blood-sword-hound-1656/chapter-1",
                 CoverImageURL = "https://cdn.novelupdates.com/images/2022/02/The-return-of-the-IronBlood-Sword-Hound.jpeg",
-                IsEnabled = true,
+                IsEnabled = false,
                 RunOnce = false,
                 Loop = 1000,
                 TitleXPath = "//span[@class='chapter-title']",
                 BodyXPath = "//div[@id='chapter-container']",
                 NextButtonXPath = "//a[@class='button nextchap ']"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "RegressorsTale",
+                Author = "엄청난 (Tremendous)",
+                URL = "https://wetriedtls.com/series/a-regressors-tale-of-cultivation/chapter-1",
+                CoverImageURL = "https://cdn.novelupdates.com/images/2023/12/A-Regressors-Tale-of-Cultivation.jpg",
+                IsEnabled = true,
+                RunOnce = false,
+                Loop = 1000,
+                TitleXPath = "//div[@class='hidden lg:block lg:min-w-[240px]']/h1",
+                BodyXPath = "//div[@id='reader-container']",
+                NextButtonXPath = "//div[@class='flex flex-row gap-x-3 justify-center grow-0 px-4 py-3 rounded']/a"
             });
 
             this.NovelSites.Add(new NovelSite

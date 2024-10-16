@@ -166,7 +166,9 @@ namespace WebScrape
                     chapterLoop++;
                 }
 
-                using (var fs = new FileStream($"{folderName}.epub", FileMode.Create))
+                retPub.Title += $" (1 - {chapterLoop})";
+
+                using (var fs = new FileStream($"{folderName} (1 - {chapterLoop}).epub", FileMode.Create))
                 {
                     retPub.Export(fs);
                 }
