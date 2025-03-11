@@ -119,7 +119,7 @@ namespace WebScrape
                 Author = "엄청난 (Tremendous)",
                 URL = "https://wetriedtls.com/series/a-regressors-tale-of-cultivation/chapter-1",
                 CoverImageURL = "https://cdn.novelupdates.com/images/2023/12/A-Regressors-Tale-of-Cultivation.jpg",
-                IsEnabled = true,
+                IsEnabled = false,
                 RunOnce = false,
                 Loop = 1000,
                 TitleXPath = "//div[@class='hidden lg:block lg:min-w-[240px]']/h1",
@@ -139,6 +139,34 @@ namespace WebScrape
                 TitleXPath = "",
                 BodyXPath = "",
                 NextButtonXPath = ""
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "I Became A Flashing Genius At The Magic Academy",
+                Author = "은밀히",
+                URL = "https://inoveltranslation.com/chapters/fad261f2-c766-4172-976d-cce6c23202cb",
+                CoverImageURL = null,
+                IsEnabled = false,
+                RunOnce = false,
+                Loop = 1000,
+                TitleXPath = "/html/body/main/header/h1",
+                BodyXPath = "/html/body/main/section[2]",
+                NextButtonXPath = "/html/body/main/section[1]/section[1]/button[2]"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "Absolute Regression",
+                Author = "Jang Young Hun",
+                URL = "https://fenrirealm.com/series/absolute-regression/chapter-1",
+                CoverImageURL = null,
+                IsEnabled = true,
+                RunOnce = false,
+                Loop = 1000,
+                TitleXPath = "/html/body/div/div[1]/div[2]/div[1]/div/div/h1",
+                BodyXPath = "//*[@id=\"reader-area\"]",
+                NextButtonXPath = "/html/body/div/div[1]/div[2]/div[2]/div[5]/div/div[2]/button[3]"
             });
         }
     }

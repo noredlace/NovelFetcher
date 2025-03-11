@@ -5,6 +5,7 @@ using QuickEPUB;
 using System.Net;
 using System.Drawing.Imaging;
 using System.Drawing;
+using OpenQA.Selenium.Interactions;
 
 namespace WebScrape
 {
@@ -143,6 +144,7 @@ namespace WebScrape
                     catch (Exception ex)
                     {
                         Console.WriteLine($"Error getting {step} on {driver.Url}. {ex.Message}");
+                        break;
                     }
 
                     if (novelToParse.RunOnce)
@@ -156,6 +158,9 @@ namespace WebScrape
                         var nextBtn = driver.FindElement(By.XPath(novelToParse.NextButtonXPath));
 
                         nextBtn.Click();
+
+                        //new Actions(driver).SendKeys(Keys.ArrowRight).Perform();
+
                     }
                     catch
                     {
