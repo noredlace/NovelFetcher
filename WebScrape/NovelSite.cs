@@ -14,7 +14,7 @@ namespace WebScrape
         public required string Novel { get; set; }
         public required string Author { get; set; }
         public required string URL { get; set; }
-        public required string CoverImageURL {  get; set; }
+        public required string? CoverImageURL {  get; set; }
         public required bool IsEnabled { get; set; }
         public bool RunOnce { get; set; }
         public int Loop { get; set; }
@@ -111,10 +111,18 @@ namespace WebScrape
 
                 var chapterLoop = 0;
 
+                var prevUrl = currentURL;
+
                 while (chapterLoop <= novelToParse.Loop)
                 {
                     try
                     {
+
+                        if (chapterLoop != 0 && prevUrl == driver.Url)
+                        { continue; }
+
+                        prevUrl = driver.Url;
+
                         step = "Title";
                         var titleTxt = driver.FindElement(By.XPath(novelToParse.TitleXPath));
 

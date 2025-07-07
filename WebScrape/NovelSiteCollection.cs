@@ -161,12 +161,26 @@ namespace WebScrape
                 Author = "Jang Young Hun",
                 URL = "https://fenrirealm.com/series/absolute-regression/chapter-1",
                 CoverImageURL = null,
-                IsEnabled = true,
+                IsEnabled = false,
                 RunOnce = false,
                 Loop = 1000,
                 TitleXPath = "/html/body/div/div[1]/div[2]/div[1]/div/div/h1",
                 BodyXPath = "//*[@id=\"reader-area\"]",
                 NextButtonXPath = "/html/body/div/div[1]/div[2]/div[2]/div[5]/div/div[2]/button[3]"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "The Legendary Hero is an Academy Honors Student",
+                Author = "---",
+                URL = "https://reaperscans.com/series/the-legendary-hero-is-an-academy-honors-student/chapter-0",
+                CoverImageURL = null,
+                IsEnabled = true,
+                RunOnce = false,
+                Loop = 360,
+                TitleXPath = "//div[@class='hidden lg:block lg:min-w-[240px]']/h1",
+                BodyXPath = "//div[@id='reader-container']",
+                NextButtonXPath = "//div[@class='flex flex-row gap-x-3 justify-center grow-0 px-4 py-3 rounded']/a"
             });
         }
     }
