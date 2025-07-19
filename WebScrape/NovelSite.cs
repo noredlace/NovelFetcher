@@ -21,11 +21,14 @@ namespace WebScrape
         public string? TitleXPath { get; set; }
         public string? BodyXPath { get; set; }
         public string? NextButtonXPath { get; set; }
+        public string? PopupXPath { get; set; }
         public string? TitleClassName { get; set; }
         public string? BodyClassName { get; set; }
         public string? TitleID { get; set; }
         public string? BodyID { get; set; }
+        public string? PopupID { get; set; }
         public string? CSS { get; set; }
+
 
         public string ReplaceInvalidChars(string filename)
         {
@@ -106,6 +109,19 @@ namespace WebScrape
                     }
                 }
 
+                if (novelToParse.PopupXPath != null)
+                {
+                    try
+                    {
+                        var popupModal = driver.FindElement(By.XPath(novelToParse.PopupXPath));
+                        popupModal.Click();
+
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"No Popup Found. Continuing On. {ex.Message}");
+                    }
+                }
 
                 var step = "";
 

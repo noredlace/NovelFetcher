@@ -175,12 +175,27 @@ namespace WebScrape
                 Author = "---",
                 URL = "https://reaperscans.com/series/the-legendary-hero-is-an-academy-honors-student/chapter-0",
                 CoverImageURL = null,
-                IsEnabled = true,
+                IsEnabled = false,
                 RunOnce = false,
                 Loop = 360,
                 TitleXPath = "//div[@class='hidden lg:block lg:min-w-[240px]']/h1",
                 BodyXPath = "//div[@id='reader-container']",
                 NextButtonXPath = "//div[@class='flex flex-row gap-x-3 justify-center grow-0 px-4 py-3 rounded']/a"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "Beyond the Timescape",
+                Author = "Er Gen",
+                URL = "https://novelfire.net/book/beyond-the-timescape/chapter-1",
+                CoverImageURL = null,
+                IsEnabled = true,
+                RunOnce = false,
+                Loop = 1500,
+                TitleXPath = "//span[@class='chapter-title']",
+                BodyXPath = "//div[@id='content']",
+                NextButtonXPath = "//a[@class='button nextchap ']",
+                PopupXPath = "//span[@class='modal_close']"
             });
         }
     }
