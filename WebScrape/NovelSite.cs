@@ -18,16 +18,17 @@ namespace WebScrape
         public required bool IsEnabled { get; set; }
         public bool RunOnce { get; set; }
         public int Loop { get; set; }
-        public string? TitleXPath { get; set; }
-        public string? BodyXPath { get; set; }
+        public required string TitleXPath { get; set; }
+        public required string BodyXPath { get; set; }
         public string? NextButtonXPath { get; set; }
-        public string? PopupXPath { get; set; }
+        public List<string>? PopupXPath { get; set; }
         public string? TitleClassName { get; set; }
         public string? BodyClassName { get; set; }
         public string? TitleID { get; set; }
         public string? BodyID { get; set; }
         public string? PopupID { get; set; }
         public string? CSS { get; set; }
+        public string? NavigationKey { get; set; }
 
 
         public string ReplaceInvalidChars(string filename)
@@ -35,26 +36,27 @@ namespace WebScrape
             return string.Join("-", filename.Split(Path.GetInvalidFileNameChars()));
         }
 
-        public void SaveImage(string imageUrl, string filename, ImageFormat format)
-        {
-            WebClient client = new WebClient();
-            Stream stream = client.OpenRead(imageUrl);
-            Bitmap bitmap; bitmap = new Bitmap(stream);
+        //public void SaveImage(string imageUrl, string filename, ImageFormat format)
+        //{
+        //    WebClient client = new WebClient();
+        //    Stream stream = client.OpenRead(imageUrl);
+        //    Bitmap bitmap; bitmap = new Bitmap(stream);
 
-            if (bitmap != null)
-            {
-                bitmap.Save(filename, format);
-            }
+        //    if (bitmap != null)
+        //    {
+        //        bitmap.Save(filename, format);
+        //    }
 
-            stream.Flush();
-            stream.Close();
-            client.Dispose();
-        }
+        //    stream.Flush();
+        //    stream.Close();
+        //    client.Dispose();
+        //}
 
         public void ScrapeWebNovel()
         {
             //Call the chromedriver created in bin folder
             var driverExecutablePath = $@"chromedriver.exe";
+            //driverExecutablePath = "C:\\Users\\nored\\Downloads\\chromedriver.exe";
 
             var retPub = new Epub(this.Novel, this.Author);
 
@@ -80,22 +82,22 @@ namespace WebScrape
 
                 var novelDirectory = System.IO.Directory.CreateDirectory(folderName);
 
-                if (novelToParse.CoverImageURL != null)
-                {
-                    var coverTitle = $"<h1>{novelToParse.Novel}</h1>";
+                //if (novelToParse.CoverImageURL != null)
+                //{
+                //    var coverTitle = $"<h1>{novelToParse.Novel}</h1>";
 
-                    SaveImage(novelToParse.CoverImageURL, "cover.jpg", ImageFormat.Jpeg);
+                //    SaveImage(novelToParse.CoverImageURL, "cover.jpg", ImageFormat.Jpeg);
 
-                    using (var jpgStream = new FileStream("cover.jpg", FileMode.Open))
-                    {
-                        retPub.AddResource("cover.jpg", EpubResourceType.JPEG, jpgStream);
-                    }
+                //    using (var jpgStream = new FileStream("cover.jpg", FileMode.Open))
+                //    {
+                //        retPub.AddResource("cover.jpg", EpubResourceType.JPEG, jpgStream);
+                //    }
 
-                    var coverImage = $"<div><img src='cover.jpg'</div>";
+                //    var coverImage = $"<div><img src='cover.jpg'</div>";
 
-                    retPub.AddSection("Cover", coverImage);
+                //    retPub.AddSection("Cover", coverImage);
 
-                }
+                //}
 
                 if (novelToParse.CSS != null)
                 {
@@ -111,15 +113,18 @@ namespace WebScrape
 
                 if (novelToParse.PopupXPath != null)
                 {
-                    try
+                    foreach (var popup in novelToParse.PopupXPath)
                     {
-                        var popupModal = driver.FindElement(By.XPath(novelToParse.PopupXPath));
-                        popupModal.Click();
+                        try
+                        {
+                            var popupModal = driver.FindElement(By.XPath(popup));
+                            popupModal.Click();
 
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine($"No Popup Found. Continuing On. {ex.Message}");
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine($"No Popup Found. Continuing On. {ex.Message}");
+                        }
                     }
                 }
 
@@ -179,11 +184,17 @@ namespace WebScrape
                     try
                     {
                         step = "NextButton";
-                        var nextBtn = driver.FindElement(By.XPath(novelToParse.NextButtonXPath));
 
-                        nextBtn.Click();
+                        if (novelToParse.NavigationKey != null)
+                        {
+                            new Actions(driver).SendKeys(Keys.ArrowRight).Perform();
+                        }
+                        else
+                        {
+                            var nextBtn = driver.FindElement(By.XPath(novelToParse.NextButtonXPath));
 
-                        //new Actions(driver).SendKeys(Keys.ArrowRight).Perform();
+                            nextBtn.Click();
+                        }
 
                     }
                     catch

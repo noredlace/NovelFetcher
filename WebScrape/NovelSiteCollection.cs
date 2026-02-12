@@ -129,20 +129,6 @@ namespace WebScrape
 
             this.NovelSites.Add(new NovelSite
             {
-                Novel = "",
-                Author = "",
-                URL = "",
-                CoverImageURL = "",
-                IsEnabled = false,
-                RunOnce = false,
-                Loop = 1000,
-                TitleXPath = "",
-                BodyXPath = "",
-                NextButtonXPath = ""
-            });
-
-            this.NovelSites.Add(new NovelSite
-            {
                 Novel = "I Became A Flashing Genius At The Magic Academy",
                 Author = "은밀히",
                 URL = "https://inoveltranslation.com/chapters/fad261f2-c766-4172-976d-cce6c23202cb",
@@ -159,14 +145,16 @@ namespace WebScrape
             {
                 Novel = "Absolute Regression",
                 Author = "Jang Young Hun",
-                URL = "https://fenrirealm.com/series/absolute-regression/chapter-1",
+                URL = "https://fenrirealm.com/series/absolute-regression/601",
                 CoverImageURL = null,
                 IsEnabled = false,
                 RunOnce = false,
-                Loop = 1000,
+                Loop = 70,
                 TitleXPath = "/html/body/div/div[1]/div[2]/div[1]/div/div/h1",
-                BodyXPath = "//*[@id=\"reader-area\"]",
-                NextButtonXPath = "/html/body/div/div[1]/div[2]/div[2]/div[5]/div/div[2]/button[3]"
+                BodyXPath = "//*[@id=\"reader-area\"]/div[@class=\"chapter-view\"]/div[starts-with(@id,\"reader-area\")]",
+                NextButtonXPath = "/html/body/div/div[1]/div[2]/div[2]/div[5]/div/div[2]/button[3]",
+                PopupXPath = new List<string> { "/html/body/div/div[1]/div[5]/div[1]/button", "/html/body/div[3]/button" },
+                NavigationKey = "ArrowRight"
             });
 
             this.NovelSites.Add(new NovelSite
@@ -189,13 +177,91 @@ namespace WebScrape
                 Author = "Er Gen",
                 URL = "https://novelfire.net/book/beyond-the-timescape/chapter-1",
                 CoverImageURL = null,
-                IsEnabled = true,
+                IsEnabled = false,
                 RunOnce = false,
                 Loop = 1500,
                 TitleXPath = "//span[@class='chapter-title']",
                 BodyXPath = "//div[@id='content']",
                 NextButtonXPath = "//a[@class='button nextchap ']",
-                PopupXPath = "//span[@class='modal_close']"
+                PopupXPath = new List<string> { "//span[@class='modal_close']" }
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "Regression of the Young Clan Heir",
+                Author = "Monarch (군주)",
+                URL = "https://fenrirealm.com/series/regression-of-the-yong-clan-heir/chapter-1",
+                CoverImageURL = null,
+                IsEnabled = false,
+                RunOnce = false,
+                Loop = 200,
+                TitleXPath = "/html/body/div/div[1]/div[2]/div[1]/div/div/h1",
+                BodyXPath = "//*[@id='reader-area']",
+                NextButtonXPath = "/html/body/div/div[1]/div[2]/div[2]/div[5]/div/div[2]/button[3]",
+                PopupXPath = new List<string> { "/html/body/div[3]/button" },
+                NavigationKey = "ArrowRight"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "How to Live Comfortably as an Abandoned Prince",
+                Author = "Unknown",
+                URL = "https://fenrirealm.com/series/how-to-live-comfortably-as-an-abandoned-prince/1",
+                CoverImageURL = null,
+                IsEnabled = true,
+                RunOnce = false,
+                Loop = 160,
+                TitleXPath = "/html/body/div/div[1]/div[2]/div[1]/div/div/h1",
+                BodyXPath = "//*[@id=\"reader-area\"]/div[@class=\"chapter-view\"]/div[starts-with(@id,\"reader-area\")]",
+                NextButtonXPath = "/html/body/div/div[1]/div[2]/div[2]/div[5]/div/div[2]/button[3]",
+                PopupXPath = new List<string> { "/html/body/div/div[1]/div[5]/div[1]/button", "/html/body/div[3]/button" },
+                NavigationKey = "ArrowRight"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "Swordsmanship Was Not My Path",
+                Author = "Unknown",
+                URL = "https://fenrirealm.com/series/swordsmanship-was-not-my-path/1",
+                CoverImageURL = null,
+                IsEnabled = true,
+                RunOnce = false,
+                Loop = 70,
+                TitleXPath = "/html/body/div/div[1]/div[2]/div[1]/div/div/h1",
+                BodyXPath = "//*[@id=\"reader-area\"]/div[@class=\"chapter-view\"]/div[starts-with(@id,\"reader-area\")]",
+                NextButtonXPath = "/html/body/div/div[1]/div[2]/div[2]/div[5]/div/div[2]/button[3]",
+                PopupXPath = new List<string> { "/html/body/div/div[1]/div[5]/div[1]/button", "/html/body/div[3]/button" },
+                NavigationKey = "ArrowRight"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "Absolute Regression",
+                Author = "Jang Young Hun",
+                URL = "https://fenrirealm.com/series/absolute-regression/601",
+                CoverImageURL = null,
+                IsEnabled = false,
+                RunOnce = false,
+                Loop = 70,
+                TitleXPath = "/html/body/div/div[1]/div[2]/div[1]/div/div/h1",
+                BodyXPath = "//*[@id=\"reader-area\"]/div[@class=\"chapter-view\"]/div[starts-with(@id,\"reader-area\")]",
+                NextButtonXPath = "/html/body/div/div[1]/div[2]/div[2]/div[5]/div/div[2]/button[3]",
+                PopupXPath = new List<string> { "/html/body/div/div[1]/div[5]/div[1]/button", "/html/body/div[3]/button" },
+                NavigationKey = "ArrowRight"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                Novel = "",
+                Author = "",
+                URL = "",
+                CoverImageURL = "",
+                IsEnabled = false,
+                RunOnce = false,
+                Loop = 1000,
+                TitleXPath = "",
+                BodyXPath = "",
+                NextButtonXPath = ""
             });
         }
     }
