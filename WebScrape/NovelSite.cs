@@ -1,17 +1,17 @@
 ﻿using OpenQA.Selenium;
-using SeleniumUndetectedChromeDriver;
 using OpenQA.Selenium.Chrome;
+using SeleniumUndetectedChromeDriver;
 using QuickEPUB;
-using System.Net;
-using System.Drawing.Imaging;
-using System.Drawing;
-using OpenQA.Selenium.Interactions;
 
 namespace WebScrape
 {
     public class NovelSite
     {
-        public required string Novel { get; set; }
+        /// <summary>
+        /// Name of the epub File
+        /// </summary>
+        public required string NovelIdentifier { get; set; }
+        public required string NovelName { get; set; }
         public required string Author { get; set; }
         public required string URL { get; set; }
         public required string? CoverImageURL {  get; set; }
@@ -38,18 +38,22 @@ namespace WebScrape
 
         //public void SaveImage(string imageUrl, string filename, ImageFormat format)
         //{
-        //    WebClient client = new WebClient();
-        //    Stream stream = client.OpenRead(imageUrl);
-        //    Bitmap bitmap; bitmap = new Bitmap(stream);
-
-        //    if (bitmap != null)
+        //    try
         //    {
-        //        bitmap.Save(filename, format);
-        //    }
+        //        WebClient client = new WebClient();
+        //        Stream stream = client.OpenRead(imageUrl);
+        //        Bitmap bitmap; bitmap = new Bitmap(stream);
 
-        //    stream.Flush();
-        //    stream.Close();
-        //    client.Dispose();
+        //        if (bitmap != null)
+        //        {
+        //            bitmap.Save(filename, format);
+        //        }
+
+        //        stream.Flush();
+        //        stream.Close();
+        //        client.Dispose();
+        //    }
+        //    catch (Exception ex) { }
         //}
 
         public void ScrapeWebNovel()
@@ -58,7 +62,7 @@ namespace WebScrape
             var driverExecutablePath = $@"chromedriver.exe";
             //driverExecutablePath = "C:\\Users\\nored\\Downloads\\chromedriver.exe";
 
-            var retPub = new Epub(this.Novel, this.Author);
+            var retPub = new Epub(this.NovelName, this.Author);
 
             using (var driver = UndetectedChromeDriver.Create(driverExecutablePath: driverExecutablePath))
             {
@@ -78,13 +82,13 @@ namespace WebScrape
 
                 driver.Navigate().GoToUrl(currentURL);// = currentURL;
 
-                var folderName = DateTime.Now.ToString("yyyyMMdd-HHmmss") +  "-" + novelToParse.Novel;
+                var folderName = DateTime.Now.ToString("yyyyMMdd-HHmmss") +  "-" + novelToParse.NovelIdentifier;
 
                 var novelDirectory = System.IO.Directory.CreateDirectory(folderName);
 
-                //if (novelToParse.CoverImageURL != null)
+                //if (novelToParse.CoverImageURL != null && novelToParse.CoverImageURL != string.Empty && novelToParse.CoverImageURL != "")
                 //{
-                //    var coverTitle = $"<h1>{novelToParse.Novel}</h1>";
+                //    var coverTitle = $"<h1>{novelToParse.NovelIdentifier}</h1>";
 
                 //    SaveImage(novelToParse.CoverImageURL, "cover.jpg", ImageFormat.Jpeg);
 
@@ -130,7 +134,7 @@ namespace WebScrape
 
                 var step = "";
 
-                var chapterLoop = 0;
+                var chapterLoop = 1;
 
                 var prevUrl = currentURL;
 
@@ -168,7 +172,7 @@ namespace WebScrape
 
                         File.WriteAllText(novelDirectory.FullName + $"\\{fileName}.xhtml", bodyHTML);
 
-                        Thread.Sleep(5000);
+                        Thread.Sleep(2000);
                     }
                     catch (Exception ex)
                     {
@@ -185,20 +189,27 @@ namespace WebScrape
                     {
                         step = "NextButton";
 
-                        if (novelToParse.NavigationKey != null)
-                        {
-                            new Actions(driver).SendKeys(Keys.ArrowRight).Perform();
-                        }
-                        else
-                        {
-                            var nextBtn = driver.FindElement(By.XPath(novelToParse.NextButtonXPath));
+                        //Thread.Sleep(5000);
 
-                            nextBtn.Click();
-                        }
+                        //var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(10));
 
+                        //var nextBtn = wait.Until(d =>
+                        //{
+                        //    var element = d.FindElement(By.XPath(novelToParse.NextButtonXPath));
+                        //    return (element != null && element.Displayed && element.Enabled) ? element : null;
+                        //});
+
+                        var nextBtn = driver.FindElement(By.XPath(novelToParse.NextButtonXPath));
+
+                        IJavaScriptExecutor js = (IJavaScriptExecutor)driver;
+
+                        js.ExecuteScript("arguments[0].click();", nextBtn);
+
+                        //nextBtn.Click();
                     }
-                    catch
+                    catch (Exception ex)
                     {
+                        Console.WriteLine(ex.Message);
                         Console.WriteLine($"No Next Button Found. Assuming this is the last Chapter available {driver.Url}");
                         break;
                     }
