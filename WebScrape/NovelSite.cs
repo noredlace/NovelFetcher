@@ -10,26 +10,24 @@ namespace WebScrape
         /// <summary>
         /// Name of the epub File
         /// </summary>
-        public required string NovelIdentifier { get; set; }
-        public required string NovelName { get; set; }
-        public required string Author { get; set; }
-        public required string URL { get; set; }
-        public required string? CoverImageURL {  get; set; }
-        public required bool IsEnabled { get; set; }
-        public bool RunOnce { get; set; }
-        public int Loop { get; set; }
-        public required string TitleXPath { get; set; }
-        public required string BodyXPath { get; set; }
-        public string? NextButtonXPath { get; set; }
-        public List<string>? PopupXPath { get; set; }
-        public string? TitleClassName { get; set; }
-        public string? BodyClassName { get; set; }
-        public string? TitleID { get; set; }
-        public string? BodyID { get; set; }
-        public string? PopupID { get; set; }
-        public string? CSS { get; set; }
-        public string? NavigationKey { get; set; }
-
+        public string NovelIdentifier { get; set; } = "";
+        public string NovelName { get; set; } = "";
+        public string Author { get; set; } = "Unknown";
+        public string URL { get; set; } = "";
+        public string CoverImageURL { get; set; } = "";
+        public bool IsEnabled { get; set; } = false;
+        public bool RunFirstChapterOnly { get; set; } = false;
+        public int Loop { get; set; } = 0;
+        public string TitleXPath { get; set; } = "";
+        public string BodyXPath { get; set; } = "";
+        public string NextButtonXPath { get; set; } = "";
+        public string TitleClassName { get; set; } = "";
+        public string BodyClassName { get; set; } = "";
+        public string TitleID { get; set; } = "";
+        public string BodyID { get; set; } = "";
+        public string CSS { get; set; } = "";
+        public string[] ExcludedSelectors { get; set; } = Array.Empty<string>();
+        public int StartingChapterNumber { get; set; } = 1;
 
         public string ReplaceInvalidChars(string filename)
         {
@@ -60,21 +58,12 @@ namespace WebScrape
         {
             //Call the chromedriver created in bin folder
             var driverExecutablePath = $@"chromedriver.exe";
-            //driverExecutablePath = "C:\\Users\\nored\\Downloads\\chromedriver.exe";
 
             var retPub = new Epub(this.NovelName, this.Author);
 
             using (var driver = UndetectedChromeDriver.Create(driverExecutablePath: driverExecutablePath))
             {
                 driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(30);
-
-
-                //var driverExecutablePath = $@"chromedriver.exe";
-
-                //using var driver = UndetectedChromeDriver.Create(
-                //    driverExecutablePath: driverExecutablePath);
-
-                //driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(30);
 
                 NovelSite novelToParse = this;
 
@@ -85,23 +74,6 @@ namespace WebScrape
                 var folderName = DateTime.Now.ToString("yyyyMMdd-HHmmss") +  "-" + novelToParse.NovelIdentifier;
 
                 var novelDirectory = System.IO.Directory.CreateDirectory(folderName);
-
-                //if (novelToParse.CoverImageURL != null && novelToParse.CoverImageURL != string.Empty && novelToParse.CoverImageURL != "")
-                //{
-                //    var coverTitle = $"<h1>{novelToParse.NovelIdentifier}</h1>";
-
-                //    SaveImage(novelToParse.CoverImageURL, "cover.jpg", ImageFormat.Jpeg);
-
-                //    using (var jpgStream = new FileStream("cover.jpg", FileMode.Open))
-                //    {
-                //        retPub.AddResource("cover.jpg", EpubResourceType.JPEG, jpgStream);
-                //    }
-
-                //    var coverImage = $"<div><img src='cover.jpg'</div>";
-
-                //    retPub.AddSection("Cover", coverImage);
-
-                //}
 
                 if (novelToParse.CSS != null)
                 {
@@ -115,39 +87,15 @@ namespace WebScrape
                     }
                 }
 
-                if (novelToParse.PopupXPath != null)
-                {
-                    foreach (var popup in novelToParse.PopupXPath)
-                    {
-                        try
-                        {
-                            var popupModal = driver.FindElement(By.XPath(popup));
-                            popupModal.Click();
-
-                        }
-                        catch (Exception ex)
-                        {
-                            Console.WriteLine($"No Popup Found. Continuing On. {ex.Message}");
-                        }
-                    }
-                }
 
                 var step = "";
 
                 var chapterLoop = 1;
 
-                var prevUrl = currentURL;
-
                 while (chapterLoop <= novelToParse.Loop)
                 {
                     try
                     {
-
-                        if (chapterLoop != 0 && prevUrl == driver.Url)
-                        { continue; }
-
-                        prevUrl = driver.Url;
-
                         step = "Title";
                         var titleTxt = driver.FindElement(By.XPath(novelToParse.TitleXPath));
 
@@ -166,7 +114,22 @@ namespace WebScrape
                         string xhtmlEnd = $@"</body>
 </html>";
 
-                        var bodyHTML = xhtmlStart + bodyTxt.GetAttribute("innerHTML") + xhtmlEnd;
+                        var js = (IJavaScriptExecutor)driver;
+
+                        string combinedSelector = novelToParse.ExcludedSelectors.Length > 0 ? string.Join(", ", novelToParse.ExcludedSelectors) : ":not(*)";
+
+                        var bodyHTML = xhtmlStart + js.ExecuteScript(@"
+                            var clone = arguments[0].cloneNode(true);
+                            var selector = arguments[1];
+    
+                            // Only look for elements if the selector isn't the dummy empty selector
+                            if (selector !== ':not(*)') {
+                                var excluded = clone.querySelectorAll(selector);
+                                excluded.forEach(el => el.remove());
+                            }
+    
+                            return clone.innerHTML;
+                        ", bodyTxt, combinedSelector) + xhtmlEnd;
 
                         retPub.AddSection(fileName, bodyTxt.GetAttribute("innerHTML"));
 
@@ -177,10 +140,9 @@ namespace WebScrape
                     catch (Exception ex)
                     {
                         Console.WriteLine($"Error getting {step} on {driver.Url}. {ex.Message}");
-                        break;
                     }
 
-                    if (novelToParse.RunOnce)
+                    if (novelToParse.RunFirstChapterOnly)
                     {
                         break;
                     }
@@ -188,24 +150,13 @@ namespace WebScrape
                     try
                     {
                         step = "NextButton";
-
-                        //Thread.Sleep(5000);
-
-                        //var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(10));
-
-                        //var nextBtn = wait.Until(d =>
-                        //{
-                        //    var element = d.FindElement(By.XPath(novelToParse.NextButtonXPath));
-                        //    return (element != null && element.Displayed && element.Enabled) ? element : null;
-                        //});
-
+                        
+                        //switch to javascript button clicks to prevent when element is at the bottom of scroll page
                         var nextBtn = driver.FindElement(By.XPath(novelToParse.NextButtonXPath));
 
                         IJavaScriptExecutor js = (IJavaScriptExecutor)driver;
 
                         js.ExecuteScript("arguments[0].click();", nextBtn);
-
-                        //nextBtn.Click();
                     }
                     catch (Exception ex)
                     {
@@ -217,9 +168,9 @@ namespace WebScrape
                     chapterLoop++;
                 }
 
-                retPub.Title += $" (1 - {chapterLoop})";
+                retPub.Title += $" ({novelToParse.StartingChapterNumber} - {novelToParse.StartingChapterNumber + chapterLoop})";
 
-                using (var fs = new FileStream($"{folderName} (1 - {chapterLoop}).epub", FileMode.Create))
+                using (var fs = new FileStream($"{folderName} ({novelToParse.StartingChapterNumber} - {novelToParse.StartingChapterNumber + chapterLoop}).epub", FileMode.Create))
                 {
                     retPub.Export(fs);
                 }
