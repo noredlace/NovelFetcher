@@ -22,6 +22,11 @@ Novel web scraper: walks a novel site chapter by chapter with undetected Chrome 
 - Keep `dotnet build WebScrape.sln` passing. There are no tests yet.
 - Don't touch `bin/`, `obj/`, `.vs/`, or generated output (timestamped folders, `.epub` files).
 
+## Calibre server (allowlist only)
+- The only allowed writes to Calibre are uploads via `scripts/calibre-upload.ps1` (dry run first). Read-only `calibredb` lookups (`list`, `search`, `show_metadata`, `list_categories`) are fine. See `.claude/skills/calibre/SKILL.md`.
+- Never delete books, remove formats, edit metadata, or call the Content Server's `/cdb/` API directly. These are blocked in `.claude/settings.json`; don't work around the block. Anything beyond upload needs the user's explicit approval for that specific action.
+- Never write to the desktop's local Calibre library (it's a one-way Syncthing copy of the server).
+
 ## Workflow
 - `TODO.md` is the task list (Calibre upload, 100-chapter buckets, small fixes). Keep it updated as tasks are done or discovered.
 - Small, targeted changes; explain what changed and why.

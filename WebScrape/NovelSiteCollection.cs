@@ -249,8 +249,8 @@ namespace WebScrape
             this.NovelSites.Add(new NovelSite
             {
                 NovelIdentifier = "TheGeniusWarriorWhoRemembersEverything",
-                NovelName = "TheGeniusWarriorWhoRemembersEverything",
-                Author = "Unknown",
+                NovelName = "The Genius Warrior Who Remembers Everything",
+                Author = "Jeokseolmok",
                 URL = "https://fenrirealm.com/series/the-genius-warrior-who-remembers-everything/1",
                 IsEnabled = true,
                 Loop = 500,

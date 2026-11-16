@@ -33,10 +33,17 @@ What we know (2026-11-15):
 - The desktop's Calibre library is a one-way Syncthing copy from the server, so **never write to the local library**; always upload to the server.
 - `calibredb` is installed on the desktop at `D:\Calibre\calibredb.exe` (calibre 9.3.1).
 
+Done:
+- `scripts/calibre-upload.ps1`: manual upload script (dry run, reads the title from the EPUB, add or replace via `--automerge overwrite`, password via stdin from `CALIBRE_PASSWORD`).
+- Guardrails: `.claude/settings.json` blocks every other Calibre write (delete, metadata edits, direct `/cdb/` API calls); `.claude/skills/calibre/SKILL.md` documents the allowed actions. Both Bash and PowerShell blocks tested.
+- Test upload of the 500-chapter EPUB (2026-11-15): the server answered **Forbidden**, because writes from another machine need a login.
+
+- Login set up (Calibre user with write permission, stored in git-ignored `config/calibre.json`). The server needed a restart before "require username and password" took effect.
+- First upload worked (2026-11-15): Genius Warrior (1 - 500) is book id 347 in `books`. A re-upload of the same title is detected and would replace its EPUB.
+
 Plan:
-1. Test one manual upload of a finished EPUB to `books`. Likely result: Calibre refuses changes from a non-local connection without a login.
-2. If refused: create a `scraper` user with "Allow making changes via the Content server", and store the password in an env var (`CALIBRE_PASSWORD`), never in code.
-3. Add an upload step after EPUB export: run `calibredb add` with `--automerge overwrite` so re-uploading the same title replaces the existing book.
+1. Call the same upload logic automatically after EPUB export (after the buckets/tracking work).
+2. Maybe: add a read-only `-Find` option to the script, since direct `calibredb` lookups now need the login.
 4. Keep the server URL, library and username in config, not hardcoded (fits the JSON-config goal below).
 
 ### Split EPUBs into 100-chapter buckets
