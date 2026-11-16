@@ -215,12 +215,18 @@ namespace WebScrape
                 NovelIdentifier = "AbsoluteRegression",
                 NovelName = "Absolute Regression",
                 Author = "Jang Young Hun",
-                URL = "https://fenrirealm.com/series/absolute-regression/800",
-                IsEnabled = false,
-                Loop = 300,
-                TitleXPath = "//*[@id=\"reader-area\"]/div/div[2]/div[1]/h2",
-                BodyXPath = "//*[@id=\"reader-area\"]/div/div[2]",
-                NextButtonXPath = "//*[@id=\"reader-area\"]/div/div[2]/div[6]/button[2]",
+                //URL = "https://fenrirealm.com/series/absolute-regression/800",
+                URL = "https://fenrirealm.com/series/absolute-regression/1",
+                IsEnabled = true,
+                RunFirstChapterOnly = false,
+                Loop = 992, // max NEW chapters per run; chapters 1-8 are already saved, so this stops at 1000
+                // Old XPaths (fenrirealm layout before Nov 2026):
+                //TitleXPath = "//*[@id=\"reader-area\"]/div/div[2]/div[1]/h2",
+                //BodyXPath = "//*[@id=\"reader-area\"]/div/div[2]",
+                //NextButtonXPath = "//*[@id=\"reader-area\"]/div/div[2]/div[6]/button[2]",
+                TitleXPath = "//div[contains(@class,'chapter-view')]//h2",
+                BodyXPath = "//div[starts-with(@id,'reader-area-')]",
+                NextButtonXPath = "//button[normalize-space()='Next Chapter']",
                 ExcludedSelectors = new string[]
                     {
                         "div[aria-hidden='true']", // Hides aria-hidden divs
@@ -228,7 +234,9 @@ namespace WebScrape
                         "script",                  // Hides all script tags
                         "#comments"                // Hides the comments section container
                     },
-                StartingChapterNumber = 800
+                //StartingChapterNumber = 800
+                StartingChapterNumber = 1,
+                UploadToCalibre = true
             });
 
             this.NovelSites.Add(new NovelSite
@@ -252,7 +260,7 @@ namespace WebScrape
                 NovelName = "The Genius Warrior Who Remembers Everything",
                 Author = "Jeokseolmok",
                 URL = "https://fenrirealm.com/series/the-genius-warrior-who-remembers-everything/1",
-                IsEnabled = true,
+                IsEnabled = false,
                 Loop = 500,
                 TitleXPath = "//div[contains(@class,'chapter-view')]//h2",
                 BodyXPath = "//div[starts-with(@id,'reader-area-')]",
@@ -265,7 +273,8 @@ namespace WebScrape
                         "#comments"                // Hides the comments section container
                     },
                 StartingChapterNumber = 1,
-                RunFirstChapterOnly = false
+                RunFirstChapterOnly = false,
+                UploadToCalibre = true
             });
         }
     }

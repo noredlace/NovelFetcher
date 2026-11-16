@@ -27,6 +27,8 @@ namespace WebScrape
         public string CSS { get; set; } = "";
         public string[] ExcludedSelectors { get; set; } = Array.Empty<string>();
         public int StartingChapterNumber { get; set; } = 1;
+        /// <summary>After a run, upload the volumes that got new chapters to Calibre (via scripts/calibre-upload.ps1).</summary>
+        public bool UploadToCalibre { get; set; } = false;
 
         /// <summary>
         /// Clones the chapter body and removes junk from the clone:
@@ -135,6 +137,38 @@ namespace WebScrape
         {
             var store = new NovelStore(NovelIdentifier);
             var state = store.LoadState() ?? new NovelState { NovelIdentifier = NovelIdentifier };
+
+            var newChapterNumbers = ScrapeNewChapters(store, state, driverExecutablePath);
+
+            if (newChapterNumbers.Count == 0)
+            {
+                Log("No new chapters; EPUBs unchanged.");
+            }
+            else
+            {
+                Log($"Saved {newChapterNumbers.Count} new chapter(s): {newChapterNumbers.Min()} - {newChapterNumbers.Max()}.");
+                var built = EpubBuilder.BuildBuckets(this, store, state, newChapterNumbers.Select(EpubBuilder.BucketOf));
+                if (UploadToCalibre)
+                {
+                    foreach (var name in built.Select(Path.GetFileName).OfType<string>())
+                    {
+                        if (!state.PendingUploads.Contains(name)) { state.PendingUploads.Add(name); }
+                    }
+                    store.SaveState(state);
+                }
+            }
+
+            // Also retries uploads that failed on an earlier run, even when there are no new chapters.
+            if (UploadToCalibre)
+            {
+                CalibreUploader.UploadPending(store, state, Log);
+            }
+        }
+
+        /// <summary>Scrape new chapters (see ScrapeWebNovel); returns the chapter numbers saved this run.</summary>
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+        private List<int> ScrapeNewChapters(NovelStore store, NovelState state, string driverExecutablePath)
+        {
             var newChapterNumbers = new List<int>();
 
             using (var driver = UndetectedChromeDriver.Create(driverExecutablePath: driverExecutablePath))
@@ -157,11 +191,11 @@ namespace WebScrape
                     if (resumeNumber != state.LastChapterNumber)
                     {
                         Log($"STOPPED: expected chapter {state.LastChapterNumber} at {state.LastChapterUrl} but the page shows '{resumeTitle}'. Check the URL in state.json.");
-                        return;
+                        return newChapterNumbers;
                     }
 
                     previousNumber = state.LastChapterNumber;
-                    if (!ClickNext(driver, js)) { Log("Up to date: no Next button after the last saved chapter."); return; }
+                    if (!ClickNext(driver, js)) { Log("Up to date: no Next button after the last saved chapter."); return newChapterNumbers; }
                 }
                 else
                 {
@@ -258,14 +292,7 @@ namespace WebScrape
                 }
             }
 
-            if (newChapterNumbers.Count == 0)
-            {
-                Log("No new chapters; EPUBs unchanged.");
-                return;
-            }
-
-            Log($"Saved {newChapterNumbers.Count} new chapter(s): {newChapterNumbers.Min()} - {newChapterNumbers.Max()}.");
-            EpubBuilder.BuildBuckets(this, store, state, newChapterNumbers.Select(EpubBuilder.BucketOf));
+            return newChapterNumbers;
         }
 
         /// <summary>Click the Next button with JavaScript (works even when it's scrolled out of view). False if there's none.</summary>

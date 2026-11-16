@@ -4,6 +4,7 @@ using WebScrape;
 // Usage:
 //   WebScrape                                              scrape new chapters for every enabled novel
 //   WebScrape build  <NovelIdentifier>                     rebuild all bucket EPUBs from saved chapters (no web requests)
+//   WebScrape upload <NovelIdentifier>                     retry volumes still queued for Calibre upload (no scraping)
 //   WebScrape import <NovelIdentifier> <folder> <urlPattern>
 //       one-time import of an old timestamped output folder; {n} in urlPattern = chapter number,
 //       e.g. "https://fenrirealm.com/series/the-genius-warrior-who-remembers-everything/{n}"
@@ -30,6 +31,16 @@ if (args.Length >= 2 && args[0] == "build")
     return 0;
 }
 
+if (args.Length >= 2 && args[0] == "upload")
+{
+    var novel = FindNovel(args[1]);
+    var store = new NovelStore(novel.NovelIdentifier);
+    var state = store.LoadState();
+    if (state == null || state.PendingUploads.Count == 0) { Console.WriteLine($"Nothing queued for upload for {novel.NovelIdentifier}."); return 0; }
+    CalibreUploader.UploadPending(store, state, msg => Console.WriteLine($"[{novel.NovelIdentifier}] {msg}"));
+    return state.PendingUploads.Count == 0 ? 0 : 1;
+}
+
 if (args.Length >= 4 && args[0] == "import")
 {
     var novel = FindNovel(args[1]);
@@ -45,7 +56,7 @@ if (args.Length >= 4 && args[0] == "import")
 
 if (args.Length > 0)
 {
-    Console.WriteLine("Unknown command. Run with no arguments to scrape, or: build <NovelIdentifier> | import <NovelIdentifier> <folder> <urlPattern>");
+    Console.WriteLine("Unknown command. Run with no arguments to scrape, or: build <NovelIdentifier> | upload <NovelIdentifier> | import <NovelIdentifier> <folder> <urlPattern>");
     return 1;
 }
 

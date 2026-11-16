@@ -7,7 +7,8 @@ Novel web scraper: walks a novel site chapter by chapter with undetected Chrome 
 - `WebScrape/NovelStore.cs` — per-novel storage and progress (`state.json`), chapter number parsing, legacy import
 - `WebScrape/EpubBuilder.cs` — builds bucket EPUBs (title, author, cover, description, Calibre series metadata)
 - `WebScrape/CoverGenerator.cs` — draws the text cover (System.Drawing, Windows-only)
-- `WebScrape/Program.cs` — commands: no args = scrape enabled novels; `build <NovelIdentifier>` = rebuild all EPUBs from saved chapters (no web requests); `import <NovelIdentifier> <folder> <urlPattern>` = one-time import of an old timestamped output folder
+- `WebScrape/CalibreUploader.cs` — runs `scripts/calibre-upload.ps1` (via `pwsh`) for volumes queued in `state.json` `PendingUploads`
+- `WebScrape/Program.cs` — commands: no args = scrape enabled novels; `build <NovelIdentifier>` = rebuild all EPUBs from saved chapters (no web requests, no upload); `upload <NovelIdentifier>` = retry queued uploads (no scraping); `import <NovelIdentifier> <folder> <urlPattern>` = one-time import of an old timestamped output folder
 
 ## Output layout (`novels/`, git-ignored, at the repo root)
 - `novels/<NovelIdentifier>/state.json` — last chapter number/URL/title and the list of saved chapters. Saved after every chapter, so a crashed run resumes where it stopped.
@@ -15,6 +16,7 @@ Novel web scraper: walks a novel site chapter by chapter with undetected Chrome 
 - A run resumes at `LastChapterUrl`, checks the page really is that chapter, then clicks Next. `Loop` = max NEW chapters per run. Chapter numbers come from the title ("Chapter 501"), falling back to previous + 1 with a warning.
 - Volumes are 100 chapters, titled by the full range even when partly filled (`Name (501 - 600)`), so re-uploading replaces the same Calibre book. Description says how full it is; series = novel name, series index = volume number.
 - Only volumes that got new chapters are rebuilt. `build` rebuilds all of them, and re-applies the invisible-character filter to already-saved chapters.
+- Novels with `UploadToCalibre = true` queue each rebuilt volume in `PendingUploads` and upload it at the end of the run (add or replace; the script refuses uploads that would duplicate a same-title book). Failed uploads stay queued and are retried on the next run or with `upload <NovelIdentifier>`. So **running the scraper also writes to Calibre** for those novels.
 
 ## Running the scraper
 - Ask before running the app. It launches real Chrome and hits live sites; full runs can be 1000+ requests.
@@ -32,7 +34,7 @@ Novel web scraper: walks a novel site chapter by chapter with undetected Chrome 
 - Don't touch `bin/`, `obj/`, `.vs/`, or generated output (`novels/`, old timestamped folders, `.epub` files), except through the app's own commands. Never hand-edit `state.json`.
 
 ## Calibre server (allowlist only)
-- The only allowed writes to Calibre are uploads via `scripts/calibre-upload.ps1` (dry run first). Read-only `calibredb` lookups (`list`, `search`, `show_metadata`, `list_categories`) are fine. See `.claude/skills/calibre/SKILL.md`.
+- The only allowed writes to Calibre are uploads via `scripts/calibre-upload.ps1`: run directly (dry run first), or by the app's auto-upload, which calls the same script. Read-only `calibredb` lookups (`list`, `search`, `show_metadata`, `list_categories`) are fine. See `.claude/skills/calibre/SKILL.md`.
 - Never delete books, remove formats, edit metadata, or call the Content Server's `/cdb/` API directly. These are blocked in `.claude/settings.json`; don't work around the block. Anything beyond upload needs the user's explicit approval for that specific action.
 - Never write to the desktop's local Calibre library (it's a one-way Syncthing copy of the server).
 

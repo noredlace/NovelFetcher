@@ -22,6 +22,9 @@ namespace WebScrape
         public string LastChapterTitle { get; set; } = "";
         public DateTime UpdatedAt { get; set; }
         public List<ChapterRecord> Chapters { get; set; } = new List<ChapterRecord>();
+
+        /// <summary>Volume EPUB file names (in epub/) built but not yet uploaded to Calibre; retried each run.</summary>
+        public List<string> PendingUploads { get; set; } = new List<string>();
     }
 
     /// <summary>
@@ -57,18 +60,20 @@ namespace WebScrape
             {
                 var overrideDir = Environment.GetEnvironmentVariable("WEBSCRAPE_NOVELS_DIR");
                 if (!string.IsNullOrWhiteSpace(overrideDir)) { return overrideDir; }
-
-                var dir = new DirectoryInfo(AppContext.BaseDirectory);
-                while (dir != null && !File.Exists(Path.Combine(dir.FullName, "WebScrape.sln")))
-                {
-                    dir = dir.Parent;
-                }
-                if (dir == null)
-                {
-                    throw new InvalidOperationException("Could not find WebScrape.sln above the app folder. Set WEBSCRAPE_NOVELS_DIR to choose where novels/ goes.");
-                }
-                return Path.Combine(dir.FullName, "novels");
+                return Path.Combine(FindRepoRoot(), "novels");
             }
+        }
+
+        /// <summary>The repository root: the folder holding WebScrape.sln, found by walking up from the app folder.</summary>
+        public static string FindRepoRoot()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "WebScrape.sln")))
+            {
+                dir = dir.Parent;
+            }
+            return dir?.FullName
+                ?? throw new InvalidOperationException("Could not find WebScrape.sln above the app folder. Set WEBSCRAPE_NOVELS_DIR to choose where novels/ goes.");
         }
 
         public NovelState? LoadState()

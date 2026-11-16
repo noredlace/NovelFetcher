@@ -31,7 +31,11 @@ param(
     [string]$Author,
 
     # Show what would happen (and whether a matching book already exists) without uploading.
-    [switch]$DryRun
+    [switch]$DryRun,
+
+    # By default the upload is refused when a book with the same title but a different author exists
+    # (Calibre would add a duplicate instead of replacing it). Set this to upload anyway.
+    [switch]$AllowDuplicate
 )
 
 $ErrorActionPreference = "Stop"
@@ -63,7 +67,8 @@ if ($file.Extension -ne ".epub") { throw "Only .epub files can be uploaded (got 
 
 $libraryUrl = "$($Server.TrimEnd('/'))/#$Library"
 
-# Common connection arguments. The password (if any) is sent on stdin so it never appears in process listings or logs.
+# Common connection arguments. The password (if any) is added per call by Invoke-Calibredb via a temp file,
+# so it never appears on the command line or in logs.
 $connArgs = @("--with-library", $libraryUrl)
 if ($username) { $connArgs += @("--username", $username) }
 $usePassword = [bool]$password
@@ -108,6 +113,12 @@ if (-not $Author) {
     $Author = if ($creatorMatch.Success) { [System.Net.WebUtility]::HtmlDecode($creatorMatch.Groups[1].Value.Trim()) } else { "Unknown" }
 }
 
+# Series (written into the EPUB by the scraper as calibre:series / calibre:series_index); passed explicitly too.
+$seriesMatch = [regex]::Match($opfText, '<meta\s+name="calibre:series"\s+content="([^"]*)"')
+$seriesIndexMatch = [regex]::Match($opfText, '<meta\s+name="calibre:series_index"\s+content="([^"]*)"')
+$series = if ($seriesMatch.Success) { [System.Net.WebUtility]::HtmlDecode($seriesMatch.Groups[1].Value) } else { "" }
+$seriesIndex = if ($seriesIndexMatch.Success) { $seriesIndexMatch.Groups[1].Value } else { "" }
+
 # Read-only check: does a book with this exact title already exist?
 # Fetch all titles as JSON and compare here, instead of a calibredb search query (titles contain
 # parentheses/quotes that get mangled when passed to calibredb as a query).
@@ -123,6 +134,7 @@ $otherAuthor = @($sameTitle | Where-Object { $_.authors -ne $Author })
 Write-Host "File:     $($file.FullName) ($([math]::Round($file.Length / 1MB, 2)) MB)"
 Write-Host "Title:    $title"
 Write-Host "Author:   $Author$(if ($Author -eq 'Unknown') { '  (consider passing -Author)' })"
+if ($series) { Write-Host "Series:   $series #$seriesIndex" }
 Write-Host "Target:   $libraryUrl"
 Write-Host "Login:    $(if ($username) { "$username (password $(if ($usePassword) { 'set' } else { 'NOT set' }))" } else { 'none' })"
 if ($existingIds) { Write-Host "Existing: book id(s) $existingIds with this title and author -> its EPUB will be REPLACED" }
@@ -133,6 +145,10 @@ foreach ($b in $otherAuthor) {
 
 if ($DryRun) { Write-Host "Dry run: nothing uploaded."; exit 0 }
 
+if ($otherAuthor.Count -gt 0 -and -not $AllowDuplicate) {
+    throw "Refusing to upload: it would create a duplicate of book id(s) $(($otherAuthor | ForEach-Object { $_.id }) -join ', '). Fix the author in Calibre, pass -Author, or pass -AllowDuplicate."
+}
+
 # --automerge overwrite: if a book with the same title+author exists, replace its EPUB file; otherwise add a new book.
 # Upload a copy with a neutral file name so Calibre has nothing to parse from the name.
 $uploadDir = Join-Path ([IO.Path]::GetTempPath()) ("calibre-upload-" + [guid]::NewGuid())
@@ -140,7 +156,10 @@ New-Item -ItemType Directory -Path $uploadDir | Out-Null
 try {
     $uploadFile = Join-Path $uploadDir "book.epub"
     Copy-Item -LiteralPath $file.FullName -Destination $uploadFile
-    $result = Invoke-Calibredb @("add", "--automerge", "overwrite", "--title", $title, "--authors", $Author, $uploadFile)
+    $addArgs = @("add", "--automerge", "overwrite", "--title", $title, "--authors", $Author)
+    if ($series) { $addArgs += @("--series", $series) }
+    if ($seriesIndex) { $addArgs += @("--series-index", $seriesIndex) }
+    $result = Invoke-Calibredb ($addArgs + @($uploadFile))
     $code = $LASTEXITCODE
 } finally {
     Remove-Item -LiteralPath $uploadDir -Recurse -Force -ErrorAction SilentlyContinue

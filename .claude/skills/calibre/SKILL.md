@@ -18,6 +18,10 @@ copy of the server — **never write to the local library.**
    .\scripts\calibre-upload.ps1 -Path "<path to .epub>"
    ```
    Run the dry run first and tell the user whether it will add a new book or replace an existing one.
+   The scraper app also calls this script automatically for novels with `UploadToCalibre = true`
+   (volumes queued in `state.json` `PendingUploads`; retry with `dotnet WebScrape.dll upload <NovelIdentifier>`).
+   The script refuses an upload that would create a duplicate (same title, different author) unless
+   `-AllowDuplicate` is passed. Only pass that if the user explicitly asks.
 2. **Read-only lookups** with `D:\Calibre\calibredb.exe` against `http://192.168.50.240:9081/#books`:
    `list`, `search`, `show_metadata`, `list_categories`. The server now requires a login and Claude can't
    read the password, so direct lookups fail with "A username and password is required". To check whether
