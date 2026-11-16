@@ -29,6 +29,68 @@ namespace WebScrape
         public string[] ExcludedSelectors { get; set; } = Array.Empty<string>();
         public int StartingChapterNumber { get; set; } = 1;
 
+        /// <summary>
+        /// Clones the chapter body and removes junk from the clone:
+        /// - elements that are hidden on the live page (anti-scraping text hidden with CSS, aria-hidden, display:none, etc.)
+        /// - script/style/noscript/iframe tags
+        /// - anything matching the novel's ExcludedSelectors (arguments[1])
+        /// Hidden-ness has to be checked on the live element (computed style), so original and clone are walked in parallel.
+        /// </summary>
+        private const string CleanBodyScript = @"
+            var root = arguments[0];
+            var selector = arguments[1];
+            var clone = root.cloneNode(true);
+            var orig = root.querySelectorAll('*');
+            var copy = clone.querySelectorAll('*');
+
+            function isHidden(el) {
+                var tag = el.tagName.toLowerCase();
+                if (tag === 'br' || tag === 'hr' || tag === 'img') return false;
+                if (el.getAttribute('aria-hidden') === 'true') return true;
+                var s = window.getComputedStyle(el);
+                if (s.display === 'none' || s.visibility === 'hidden') return true;
+                if (parseFloat(s.fontSize) === 0) return true;
+                if (s.clipPath === 'inset(50%)' || s.clip === 'rect(0px, 0px, 0px, 0px)') return true;
+                if ((s.position === 'absolute' || s.position === 'fixed') && el.offsetWidth <= 1 && el.offsetHeight <= 1) return true;
+                return false;
+            }
+
+            var hiddenRemoved = 0;
+            var hiddenTextLength = 0;
+            var toRemove = [];
+            for (var i = 0; i < orig.length; i++) {
+                if (isHidden(orig[i])) {
+                    toRemove.push(copy[i]);
+                    hiddenRemoved++;
+                    hiddenTextLength += (orig[i].textContent || '').trim().length;
+                }
+            }
+            toRemove.forEach(el => el.remove());
+
+            clone.querySelectorAll('script, style, noscript, iframe').forEach(el => el.remove());
+
+            // Only look for elements if the selector isn't the dummy empty selector
+            if (selector !== ':not(*)') {
+                clone.querySelectorAll(selector).forEach(el => el.remove());
+            }
+
+            return {
+                html: clone.innerHTML,
+                hiddenRemoved: hiddenRemoved,
+                hiddenTextLength: hiddenTextLength,
+                keptTextLength: (clone.textContent || '').trim().length
+            };
+        ";
+
+        /// <summary>
+        /// Removes zero-width / invisible characters that some sites inject as watermarks.
+        /// </summary>
+        public static string StripInvisibleChars(string html)
+        {
+            var pattern = "[" + "\u200B-\u200D\u2060\uFEFF\u00AD" + "]";
+            return System.Text.RegularExpressions.Regex.Replace(html, pattern, "");
+        }
+
         public string ReplaceInvalidChars(string filename)
         {
             return string.Join("-", filename.Split(Path.GetInvalidFileNameChars()));
@@ -54,11 +116,8 @@ namespace WebScrape
         //    catch (Exception ex) { }
         //}
 
-        public void ScrapeWebNovel()
+        public void ScrapeWebNovel(string driverExecutablePath)
         {
-            //Call the chromedriver created in bin folder
-            var driverExecutablePath = $@"chromedriver.exe";
-
             var retPub = new Epub(this.NovelName, this.Author);
 
             using (var driver = UndetectedChromeDriver.Create(driverExecutablePath: driverExecutablePath))
@@ -92,10 +151,14 @@ namespace WebScrape
 
                 var chapterLoop = 1;
 
+                var chaptersSaved = 0;
+
                 while (chapterLoop <= novelToParse.Loop)
                 {
                     try
                     {
+                        Thread.Sleep(5000);
+
                         step = "Title";
                         var titleTxt = driver.FindElement(By.XPath(novelToParse.TitleXPath));
 
@@ -118,22 +181,26 @@ namespace WebScrape
 
                         string combinedSelector = novelToParse.ExcludedSelectors.Length > 0 ? string.Join(", ", novelToParse.ExcludedSelectors) : ":not(*)";
 
-                        var bodyHTML = xhtmlStart + js.ExecuteScript(@"
-                            var clone = arguments[0].cloneNode(true);
-                            var selector = arguments[1];
-    
-                            // Only look for elements if the selector isn't the dummy empty selector
-                            if (selector !== ':not(*)') {
-                                var excluded = clone.querySelectorAll(selector);
-                                excluded.forEach(el => el.remove());
-                            }
-    
-                            return clone.innerHTML;
-                        ", bodyTxt, combinedSelector) + xhtmlEnd;
+                        var result = (IDictionary<string, object>)js.ExecuteScript(CleanBodyScript, bodyTxt, combinedSelector);
 
-                        retPub.AddSection(fileName, bodyTxt.GetAttribute("innerHTML"));
+                        var cleanHTML = StripInvisibleChars((string)result["html"]);
+                        var hiddenRemoved = Convert.ToInt32(result["hiddenRemoved"]);
+                        var hiddenTextLength = Convert.ToInt32(result["hiddenTextLength"]);
+                        var keptTextLength = Convert.ToInt32(result["keptTextLength"]);
 
-                        File.WriteAllText(novelDirectory.FullName + $"\\{fileName}.xhtml", bodyHTML);
+                        Console.WriteLine($"[{novelToParse.NovelIdentifier}] {fileName}: removed {hiddenRemoved} hidden element(s) ({hiddenTextLength} chars of hidden text), kept {keptTextLength} chars.");
+                        // Some sites (e.g. fenrirealm) hide far more junk than real text, so only warn when
+                        // the cleaned chapter is nearly empty, which suggests real content was removed or didn't load.
+                        if (keptTextLength < 500)
+                        {
+                            Console.WriteLine($"[{novelToParse.NovelIdentifier}] WARNING: only {keptTextLength} chars of visible text on {driver.Url}. Check this chapter.");
+                        }
+
+                        retPub.AddSection(fileName, cleanHTML);
+
+                        File.WriteAllText(novelDirectory.FullName + $"\\{fileName}.xhtml", xhtmlStart + cleanHTML + xhtmlEnd);
+
+                        chaptersSaved++;
 
                         Thread.Sleep(2000);
                     }
@@ -142,7 +209,8 @@ namespace WebScrape
                         Console.WriteLine($"Error getting {step} on {driver.Url}. {ex.Message}");
                     }
 
-                    if (novelToParse.RunFirstChapterOnly)
+                    // Stop before clicking Next on the last chapter, so we don't load a page we won't scrape
+                    if (novelToParse.RunFirstChapterOnly || chapterLoop >= novelToParse.Loop)
                     {
                         break;
                     }
@@ -168,12 +236,24 @@ namespace WebScrape
                     chapterLoop++;
                 }
 
-                retPub.Title += $" ({novelToParse.StartingChapterNumber} - {novelToParse.StartingChapterNumber + chapterLoop})";
+                if (chaptersSaved == 0)
+                {
+                    Console.WriteLine($"[{novelToParse.NovelIdentifier}] No chapters saved; skipping EPUB.");
+                    return;
+                }
 
-                using (var fs = new FileStream($"{folderName} ({novelToParse.StartingChapterNumber} - {novelToParse.StartingChapterNumber + chapterLoop}).epub", FileMode.Create))
+                var firstChapter = novelToParse.StartingChapterNumber;
+                var lastChapter = novelToParse.StartingChapterNumber + chaptersSaved - 1;
+                var chapterRange = firstChapter == lastChapter ? $"{firstChapter}" : $"{firstChapter} - {lastChapter}";
+
+                retPub.Title += $" ({chapterRange})";
+
+                using (var fs = new FileStream($"{folderName} ({chapterRange}).epub", FileMode.Create))
                 {
                     retPub.Export(fs);
                 }
+
+                Console.WriteLine($"[{novelToParse.NovelIdentifier}] Saved {chaptersSaved} chapter(s) to EPUB ({chapterRange}).");
 
             }
 

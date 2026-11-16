@@ -215,12 +215,12 @@ namespace WebScrape
                 NovelIdentifier = "AbsoluteRegression",
                 NovelName = "Absolute Regression",
                 Author = "Jang Young Hun",
-                URL = "https://fenrirealm.com/series/absolute-regression/700",
-                IsEnabled = true,
+                URL = "https://fenrirealm.com/series/absolute-regression/800",
+                IsEnabled = false,
                 Loop = 300,
-                TitleXPath = "//div[@class='mt-5 text-center']",
-                BodyXPath = "//div[@class='reader-area']",
-                NextButtonXPath = "//div[@id='chapter-nav']/span[2]/span/button",
+                TitleXPath = "//*[@id=\"reader-area\"]/div/div[2]/div[1]/h2",
+                BodyXPath = "//*[@id=\"reader-area\"]/div/div[2]",
+                NextButtonXPath = "//*[@id=\"reader-area\"]/div/div[2]/div[6]/button[2]",
                 ExcludedSelectors = new string[]
                     {
                         "div[aria-hidden='true']", // Hides aria-hidden divs
@@ -228,7 +228,7 @@ namespace WebScrape
                         "script",                  // Hides all script tags
                         "#comments"                // Hides the comments section container
                     },
-                StartingChapterNumber = 700
+                StartingChapterNumber = 800
             });
 
             this.NovelSites.Add(new NovelSite
@@ -244,6 +244,28 @@ namespace WebScrape
                 TitleXPath = "//h1[@class='entry-title']",
                 BodyXPath = "//div[@class='entry-content']",
                 NextButtonXPath = "//div[@class='nav-next']//a"
+            });
+
+            this.NovelSites.Add(new NovelSite
+            {
+                NovelIdentifier = "TheGeniusWarriorWhoRemembersEverything",
+                NovelName = "TheGeniusWarriorWhoRemembersEverything",
+                Author = "Unknown",
+                URL = "https://fenrirealm.com/series/the-genius-warrior-who-remembers-everything/1",
+                IsEnabled = true,
+                Loop = 500,
+                TitleXPath = "//div[contains(@class,'chapter-view')]//h2",
+                BodyXPath = "//div[starts-with(@id,'reader-area-')]",
+                NextButtonXPath = "//button[normalize-space()='Next Chapter']",
+                ExcludedSelectors = new string[]
+                    {
+                        "div[aria-hidden='true']", // Hides aria-hidden divs
+                        ".ads-banner",             // Hides elements with class 'ads-banner'
+                        "script",                  // Hides all script tags
+                        "#comments"                // Hides the comments section container
+                    },
+                StartingChapterNumber = 1,
+                RunFirstChapterOnly = false
             });
         }
     }
