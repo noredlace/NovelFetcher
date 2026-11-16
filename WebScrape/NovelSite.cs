@@ -1,7 +1,6 @@
 ﻿using OpenQA.Selenium;
 using OpenQA.Selenium.Chrome;
 using SeleniumUndetectedChromeDriver;
-using QuickEPUB;
 
 namespace WebScrape
 {
@@ -87,7 +86,10 @@ namespace WebScrape
         /// </summary>
         public static string StripInvisibleChars(string html)
         {
-            var pattern = "[" + "\u200B-\u200D\u2060\uFEFF\u00AD" + "]";
+            // Zero-width chars, soft hyphens, and variation selectors (U+FE00-FE0F and U+E0000-E01EF, the latter as
+            // UTF-16 surrogate pairs). Fenrirealm hides a binary watermark of U+E0100-E0102 in every chapter; browsers
+            // draw nothing, but e-readers (e.g. Kobo) show boxes.
+            var pattern = @"[\u200B-\u200D\u2060\uFEFF\u00AD\uFE00-\uFE0F]|\uDB40[\uDC00-\uDDEF]";
             return System.Text.RegularExpressions.Regex.Replace(html, pattern, "");
         }
 
@@ -116,147 +118,169 @@ namespace WebScrape
         //    catch (Exception ex) { }
         //}
 
+        private void Log(string message) => Console.WriteLine($"[{NovelIdentifier}] {message}");
+
+        /// <summary>
+        /// Scrape new chapters only, resuming from novels/&lt;NovelIdentifier&gt;/state.json, then rebuild the
+        /// 100-chapter bucket EPUBs that got new chapters.
+        ///
+        /// - No state yet: start at URL (chapter StartingChapterNumber).
+        /// - State exists: open the last saved chapter, check it's the chapter we expect, click Next.
+        /// - Loop is the maximum number of NEW chapters per run (a safety cap).
+        /// - state.json is saved after every chapter, so a crash resumes where it stopped.
+        /// - Any error reading a chapter stops the run (instead of skipping it), so there are no gaps.
+        /// </summary>
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         public void ScrapeWebNovel(string driverExecutablePath)
         {
-            var retPub = new Epub(this.NovelName, this.Author);
+            var store = new NovelStore(NovelIdentifier);
+            var state = store.LoadState() ?? new NovelState { NovelIdentifier = NovelIdentifier };
+            var newChapterNumbers = new List<int>();
 
             using (var driver = UndetectedChromeDriver.Create(driverExecutablePath: driverExecutablePath))
             {
                 driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(30);
+                var js = (IJavaScriptExecutor)driver;
+                string combinedSelector = ExcludedSelectors.Length > 0 ? string.Join(", ", ExcludedSelectors) : ":not(*)";
 
-                NovelSite novelToParse = this;
+                int? previousNumber = null;
 
-                var currentURL = novelToParse.URL;
-
-                driver.Navigate().GoToUrl(currentURL);// = currentURL;
-
-                var folderName = DateTime.Now.ToString("yyyyMMdd-HHmmss") +  "-" + novelToParse.NovelIdentifier;
-
-                var novelDirectory = System.IO.Directory.CreateDirectory(folderName);
-
-                if (novelToParse.CSS != null)
+                if (state.LastChapterNumber > 0)
                 {
-                    File.WriteAllText(novelDirectory.FullName + $"\\stylesheet.css", novelToParse.CSS);
+                    // Resume: open the last saved chapter and make sure it really is that chapter before moving on.
+                    Log($"Resuming after chapter {state.LastChapterNumber} ({state.LastChapterUrl}).");
+                    driver.Navigate().GoToUrl(state.LastChapterUrl);
+                    Thread.Sleep(5000);
 
-                    File.WriteAllText($"style.css", novelToParse.CSS);
-
-                    using (var cssSteam = new FileStream("style.css", FileMode.Open))
+                    var resumeTitle = driver.FindElement(By.XPath(TitleXPath)).Text.Trim();
+                    var resumeNumber = NovelStore.ParseChapterNumber(resumeTitle);
+                    if (resumeNumber != state.LastChapterNumber)
                     {
-                        retPub.AddResource("style.css", EpubResourceType.CSS, cssSteam);
+                        Log($"STOPPED: expected chapter {state.LastChapterNumber} at {state.LastChapterUrl} but the page shows '{resumeTitle}'. Check the URL in state.json.");
+                        return;
                     }
+
+                    previousNumber = state.LastChapterNumber;
+                    if (!ClickNext(driver, js)) { Log("Up to date: no Next button after the last saved chapter."); return; }
+                }
+                else
+                {
+                    Log($"No saved progress; starting at {URL}.");
+                    driver.Navigate().GoToUrl(URL);
                 }
 
-
-                var step = "";
-
-                var chapterLoop = 1;
-
-                var chaptersSaved = 0;
-
-                while (chapterLoop <= novelToParse.Loop)
+                while (newChapterNumbers.Count < Loop)
                 {
+                    Thread.Sleep(5000);
+
+                    string title;
                     try
                     {
+                        title = driver.FindElement(By.XPath(TitleXPath)).Text.Trim();
+                    }
+                    catch (Exception ex)
+                    {
+                        Log($"STOPPED: couldn't read the chapter title on {driver.Url}: {ex.Message}");
+                        break;
+                    }
+
+                    var number = NovelStore.ParseChapterNumber(title);
+                    if (number == null)
+                    {
+                        number = (previousNumber ?? (StartingChapterNumber - 1)) + 1;
+                        Log($"WARNING: no chapter number in title '{title}'; numbering it {number}.");
+                    }
+
+                    if (previousNumber != null && number <= previousNumber)
+                    {
+                        // The page didn't move on (e.g. Next is disabled on the newest chapter, or the page is slow).
+                        // Give it one more chance before deciding there are no more chapters.
                         Thread.Sleep(5000);
+                        title = driver.FindElement(By.XPath(TitleXPath)).Text.Trim();
+                        number = NovelStore.ParseChapterNumber(title) ?? number;
+                        if (number <= previousNumber)
+                        {
+                            Log(newChapterNumbers.Count == 0
+                                ? $"Up to date: Next didn't lead to a newer chapter than {previousNumber}."
+                                : $"Reached the newest available chapter ({previousNumber}).");
+                            break;
+                        }
+                    }
 
-                        step = "Title";
-                        var titleTxt = driver.FindElement(By.XPath(novelToParse.TitleXPath));
+                    if (previousNumber != null && number > previousNumber + 1)
+                    {
+                        Log($"WARNING: jumped from chapter {previousNumber} to {number}; chapters in between are missing on the site or numbered differently.");
+                    }
 
-                        var fileName = ReplaceInvalidChars(String.Format("{0:00000}", chapterLoop) + " - " + titleTxt.Text);
-
-                        step = "Body";
-                        var bodyTxt = driver.FindElement(By.XPath(novelToParse.BodyXPath));
-
-                        string xhtmlStart = $@"<?xml version='1.0' encoding='utf-8'?>
-<html xmlns=""http://www.w3.org/1999/xhtml"">
-<head>
-  <h1>{titleTxt.Text}</h1>
-</head>
-<body>";
-
-                        string xhtmlEnd = $@"</body>
-</html>";
-
-                        var js = (IJavaScriptExecutor)driver;
-
-                        string combinedSelector = novelToParse.ExcludedSelectors.Length > 0 ? string.Join(", ", novelToParse.ExcludedSelectors) : ":not(*)";
-
-                        var result = (IDictionary<string, object>)js.ExecuteScript(CleanBodyScript, bodyTxt, combinedSelector);
-
-                        var cleanHTML = StripInvisibleChars((string)result["html"]);
+                    string cleanHTML;
+                    try
+                    {
+                        var body = driver.FindElement(By.XPath(BodyXPath));
+                        var result = js.ExecuteScript(CleanBodyScript, body, combinedSelector) as IDictionary<string, object>
+                            ?? throw new InvalidOperationException("The cleanup script returned nothing.");
+                        cleanHTML = StripInvisibleChars(result["html"] as string ?? "");
                         var hiddenRemoved = Convert.ToInt32(result["hiddenRemoved"]);
                         var hiddenTextLength = Convert.ToInt32(result["hiddenTextLength"]);
                         var keptTextLength = Convert.ToInt32(result["keptTextLength"]);
 
-                        Console.WriteLine($"[{novelToParse.NovelIdentifier}] {fileName}: removed {hiddenRemoved} hidden element(s) ({hiddenTextLength} chars of hidden text), kept {keptTextLength} chars.");
+                        Log($"Chapter {number} '{title}': removed {hiddenRemoved} hidden element(s) ({hiddenTextLength} chars of hidden text), kept {keptTextLength} chars.");
                         // Some sites (e.g. fenrirealm) hide far more junk than real text, so only warn when
                         // the cleaned chapter is nearly empty, which suggests real content was removed or didn't load.
                         if (keptTextLength < 500)
                         {
-                            Console.WriteLine($"[{novelToParse.NovelIdentifier}] WARNING: only {keptTextLength} chars of visible text on {driver.Url}. Check this chapter.");
+                            Log($"WARNING: only {keptTextLength} chars of visible text on {driver.Url}. Check this chapter.");
                         }
-
-                        retPub.AddSection(fileName, cleanHTML);
-
-                        File.WriteAllText(novelDirectory.FullName + $"\\{fileName}.xhtml", xhtmlStart + cleanHTML + xhtmlEnd);
-
-                        chaptersSaved++;
-
-                        Thread.Sleep(2000);
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"Error getting {step} on {driver.Url}. {ex.Message}");
+                        Log($"STOPPED: couldn't read chapter {number} on {driver.Url}: {ex.Message}");
+                        break;
                     }
+
+                    store.SaveChapter(state, number.Value, title, driver.Url, cleanHTML);
+                    store.SaveState(state);
+                    newChapterNumbers.Add(number.Value);
+                    previousNumber = number;
+
+                    Thread.Sleep(2000);
 
                     // Stop before clicking Next on the last chapter, so we don't load a page we won't scrape
-                    if (novelToParse.RunFirstChapterOnly || chapterLoop >= novelToParse.Loop)
+                    if (RunFirstChapterOnly || newChapterNumbers.Count >= Loop)
                     {
                         break;
                     }
 
-                    try
+                    if (!ClickNext(driver, js))
                     {
-                        step = "NextButton";
-                        
-                        //switch to javascript button clicks to prevent when element is at the bottom of scroll page
-                        var nextBtn = driver.FindElement(By.XPath(novelToParse.NextButtonXPath));
-
-                        IJavaScriptExecutor js = (IJavaScriptExecutor)driver;
-
-                        js.ExecuteScript("arguments[0].click();", nextBtn);
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine(ex.Message);
-                        Console.WriteLine($"No Next Button Found. Assuming this is the last Chapter available {driver.Url}");
+                        Log($"No Next button after chapter {number}; that's the newest available chapter.");
                         break;
                     }
-
-                    chapterLoop++;
                 }
-
-                if (chaptersSaved == 0)
-                {
-                    Console.WriteLine($"[{novelToParse.NovelIdentifier}] No chapters saved; skipping EPUB.");
-                    return;
-                }
-
-                var firstChapter = novelToParse.StartingChapterNumber;
-                var lastChapter = novelToParse.StartingChapterNumber + chaptersSaved - 1;
-                var chapterRange = firstChapter == lastChapter ? $"{firstChapter}" : $"{firstChapter} - {lastChapter}";
-
-                retPub.Title += $" ({chapterRange})";
-
-                using (var fs = new FileStream($"{folderName} ({chapterRange}).epub", FileMode.Create))
-                {
-                    retPub.Export(fs);
-                }
-
-                Console.WriteLine($"[{novelToParse.NovelIdentifier}] Saved {chaptersSaved} chapter(s) to EPUB ({chapterRange}).");
-
             }
 
+            if (newChapterNumbers.Count == 0)
+            {
+                Log("No new chapters; EPUBs unchanged.");
+                return;
+            }
+
+            Log($"Saved {newChapterNumbers.Count} new chapter(s): {newChapterNumbers.Min()} - {newChapterNumbers.Max()}.");
+            EpubBuilder.BuildBuckets(this, store, state, newChapterNumbers.Select(EpubBuilder.BucketOf));
+        }
+
+        /// <summary>Click the Next button with JavaScript (works even when it's scrolled out of view). False if there's none.</summary>
+        private bool ClickNext(IWebDriver driver, IJavaScriptExecutor js)
+        {
+            try
+            {
+                var nextBtn = driver.FindElement(By.XPath(NextButtonXPath));
+                js.ExecuteScript("arguments[0].click();", nextBtn);
+                return true;
+            }
+            catch (NoSuchElementException)
+            {
+                return false;
+            }
         }
     }
 }
