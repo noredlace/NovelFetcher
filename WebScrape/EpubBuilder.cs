@@ -1,0 +1,124 @@
+using System.IO.Compression;
+using System.Net;
+using System.Runtime.Versioning;
+using System.Text;
+using QuickEPUB;
+
+namespace WebScrape
+{
+    /// <summary>
+    /// Builds 100-chapter "bucket" EPUBs from saved chapters.
+    /// Bucket titles always use the full range, e.g. "Name (501 - 600)", even when only partly filled,
+    /// so re-uploading a growing bucket replaces the same Calibre book instead of creating a new one.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    public static class EpubBuilder
+    {
+        public const int BucketSize = 100;
+
+        /// <summary>0-based bucket index for a chapter number (chapters 1-100 = 0, 101-200 = 1, ...).</summary>
+        public static int BucketOf(int chapterNumber) => Math.Max(0, chapterNumber - 1) / BucketSize;
+
+        public static (int First, int Last) RangeOf(int bucket) => (bucket * BucketSize + 1, (bucket + 1) * BucketSize);
+
+        /// <summary>Rebuild the given buckets; returns the paths of the EPUBs written.</summary>
+        public static List<string> BuildBuckets(NovelSite novel, NovelStore store, NovelState state, IEnumerable<int> buckets)
+        {
+            var written = new List<string>();
+            foreach (var bucket in buckets.Distinct().OrderBy(b => b))
+            {
+                var path = BuildBucket(novel, store, state, bucket);
+                if (path != null) { written.Add(path); }
+            }
+            return written;
+        }
+
+        public static List<string> BuildAllBuckets(NovelSite novel, NovelStore store, NovelState state)
+        {
+            return BuildBuckets(novel, store, state, state.Chapters.Select(c => BucketOf(c.Number)));
+        }
+
+        private static string? BuildBucket(NovelSite novel, NovelStore store, NovelState state, int bucket)
+        {
+            var (first, last) = RangeOf(bucket);
+            var chapters = state.Chapters.Where(c => c.Number >= first && c.Number <= last).OrderBy(c => c.Number).ToList();
+            if (chapters.Count == 0) { return null; }
+
+            var volume = bucket + 1;
+            var title = $"{novel.NovelName} ({first} - {last})";
+            var epub = new Epub(title, novel.Author) { UID = $"webscrape-{novel.NovelIdentifier}-{first}-{last}" };
+
+            var hasCss = !string.IsNullOrWhiteSpace(novel.CSS);
+            if (hasCss)
+            {
+                epub.AddResource("style.css", EpubResourceType.CSS, new MemoryStream(Encoding.UTF8.GetBytes(novel.CSS)));
+            }
+
+            var cover = CoverGenerator.CreatePng(novel.NovelName, novel.Author, volume, first, last);
+            epub.AddResource("cover.png", EpubResourceType.PNG, new MemoryStream(cover), true);
+
+            foreach (var chapter in chapters)
+            {
+                epub.AddSection(chapter.Title, store.LoadChapterBody(chapter), hasCss ? "style.css" : null);
+            }
+
+            // Description: how full the bucket is, so a partly filled "(501 - 600)" is clear in Calibre.
+            var lastSaved = chapters[^1].Number;
+            var description = chapters.Count == BucketSize
+                ? $"Chapters {first}–{last} (complete, {BucketSize} chapters). Last updated {DateTime.Now:yyyy-MM-dd}."
+                : $"Chapters {chapters[0].Number}–{lastSaved} of {first}–{last} ({chapters.Count} of {BucketSize}). Last updated {DateTime.Now:yyyy-MM-dd}.";
+
+            // QuickEPUB closes the stream it exports to, so copy the bytes into a fresh, writable stream.
+            byte[] exported;
+            using (var exportStream = new MemoryStream())
+            {
+                epub.Export(exportStream);
+                exported = exportStream.ToArray();
+            }
+            using var buffer = new MemoryStream();
+            buffer.Write(exported, 0, exported.Length);
+            AddCalibreMetadata(buffer, description, novel.NovelName, volume);
+
+            var fileName = novel.ReplaceInvalidChars(title) + ".epub";
+            var path = Path.Combine(store.EpubDirectory, fileName);
+            var tempPath = path + ".tmp";
+            File.WriteAllBytes(tempPath, buffer.ToArray());
+            File.Move(tempPath, path, overwrite: true);
+
+            Console.WriteLine($"[{novel.NovelIdentifier}] Built {fileName}: {chapters.Count} chapter(s), {description}");
+            return path;
+        }
+
+        /// <summary>
+        /// QuickEPUB can't set a description or series, so add them to the EPUB's OPF metadata after export:
+        /// dc:description, plus calibre:series / calibre:series_index, which Calibre reads when adding the book.
+        /// </summary>
+        private static void AddCalibreMetadata(MemoryStream epubStream, string description, string series, int seriesIndex)
+        {
+            epubStream.Position = 0;
+            using (var zip = new ZipArchive(epubStream, ZipArchiveMode.Update, leaveOpen: true))
+            {
+                var opfEntry = zip.Entries.FirstOrDefault(e => e.FullName.EndsWith(".opf", StringComparison.OrdinalIgnoreCase))
+                    ?? throw new InvalidOperationException("Exported EPUB has no .opf file.");
+
+                string opf;
+                using (var reader = new StreamReader(opfEntry.Open())) { opf = reader.ReadToEnd(); }
+
+                var extra =
+                    $"    <dc:description>{WebUtility.HtmlEncode(description)}</dc:description>\n" +
+                    $"    <meta name=\"calibre:series\" content=\"{WebUtility.HtmlEncode(series)}\"/>\n" +
+                    $"    <meta name=\"calibre:series_index\" content=\"{seriesIndex}\"/>\n  ";
+                var closeTag = opf.IndexOf("</metadata>", StringComparison.Ordinal);
+                if (closeTag < 0) { throw new InvalidOperationException("Exported EPUB's .opf has no </metadata>."); }
+                opf = opf.Insert(closeTag, extra);
+
+                var entryName = opfEntry.FullName;
+                opfEntry.Delete();
+                var newEntry = zip.CreateEntry(entryName, CompressionLevel.Optimal);
+                using var writer = new StreamWriter(newEntry.Open(), new UTF8Encoding(false));
+                writer.Write(opf);
+            }
+            epubStream.Position = 0;
+        }
+    }
+}

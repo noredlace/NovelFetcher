@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "PowerShell(*scripts*calibre-upload.ps1*)",
+      "Bash(*scripts*calibre-upload.ps1*)",
+      "Bash(*calibredb* list *)",
+      "Bash(*calibredb* search *)",
+      "Bash(*calibredb* show_metadata *)",
+      "Bash(*calibredb* list_categories*)",
+      "PowerShell(*calibredb* list *)",
+      "PowerShell(*calibredb* search *)",
+      "PowerShell(*calibredb* show_metadata *)",
+      "PowerShell(*calibredb* list_categories*)"
+    ],
+    "deny": [
+      "Bash(*calibredb* add*)",
+      "Bash(*calibredb* remove*)",
+      "Bash(*calibredb* set_*)",
+      "Bash(*calibredb* embed_metadata*)",
+      "Bash(*calibredb* restore_database*)",
+      "Bash(*calibredb* saved_searches*)",
+      "Bash(*calibredb* fts_index*)",
+      "Bash(*calibredb* backup_metadata*)",
+      "Bash(*calibredb* clone*)",
+      "Bash(*calibredb* catalog*)",
+      "Bash(*calibredb* export*)",
+      "PowerShell(*calibredb* add*)",
+      "PowerShell(*calibredb* remove*)",
+      "PowerShell(*calibredb* set_*)",
+      "PowerShell(*calibredb* embed_metadata*)",
+      "PowerShell(*calibredb* restore_database*)",
+      "PowerShell(*calibredb* saved_searches*)",
+      "PowerShell(*calibredb* fts_index*)",
+      "PowerShell(*calibredb* backup_metadata*)",
+      "PowerShell(*calibredb* clone*)",
+      "PowerShell(*calibredb* catalog*)",
+      "PowerShell(*calibredb* export*)",
+      "Bash(*curl*/cdb/*)",
+      "Bash(*wget*/cdb/*)",
+      "PowerShell(*Invoke-WebRequest*/cdb/*)",
+      "PowerShell(*Invoke-RestMethod*/cdb/*)",
+      "PowerShell(*iwr *cdb/*)",
+      "PowerShell(*irm *cdb/*)",
+      "PowerShell(*curl*/cdb/*)",
+      "Read(config/calibre.json)",
+      "Edit(config/calibre.json)",
+      "Bash(*calibre.json*)",
+      "PowerShell(*calibre.json*)"
+    ],
+    "ask": [
+      "Edit(.claude/settings.json)",
+      "Edit(scripts/calibre-upload.ps1)",
+      "Edit(.claude/skills/calibre/**)"
+    ]
+  }
+}

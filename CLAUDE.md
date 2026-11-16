@@ -1,0 +1,47 @@
+# CLAUDE.md
+
+Novel web scraper: walks a novel site chapter by chapter with undetected Chrome (Selenium), saves each new chapter, and builds 100-chapter "volume" EPUBs. See README.md for goals.
+
+- `WebScrape/NovelSiteCollection.cs` — hardcoded novel configs (URL, XPaths, Loop, flags)
+- `WebScrape/NovelSite.cs` — `ScrapeWebNovel()`: resumes from saved progress, scrapes only new chapters, cleans them
+- `WebScrape/NovelStore.cs` — per-novel storage and progress (`state.json`), chapter number parsing, legacy import
+- `WebScrape/EpubBuilder.cs` — builds bucket EPUBs (title, author, cover, description, Calibre series metadata)
+- `WebScrape/CoverGenerator.cs` — draws the text cover (System.Drawing, Windows-only)
+- `WebScrape/CalibreUploader.cs` — runs `scripts/calibre-upload.ps1` (via `pwsh`) for volumes queued in `state.json` `PendingUploads`
+- `WebScrape/Program.cs` — commands: no args = scrape enabled novels; `build <NovelIdentifier>` = rebuild all EPUBs from saved chapters (no web requests, no upload); `upload <NovelIdentifier>` = retry queued uploads (no scraping); `import <NovelIdentifier> <folder> <urlPattern>` = one-time import of an old timestamped output folder
+
+## Output layout (`novels/`, git-ignored, at the repo root)
+- `novels/<NovelIdentifier>/state.json` — last chapter number/URL/title and the list of saved chapters. Saved after every chapter, so a crashed run resumes where it stopped.
+- `novels/<NovelIdentifier>/chapters/00001.xhtml` — cleaned chapters. `novels/<NovelIdentifier>/epub/` — built volumes.
+- A run resumes at `LastChapterUrl`, checks the page really is that chapter, then clicks Next. `Loop` = max NEW chapters per run. Chapter numbers come from the title ("Chapter 501"), falling back to previous + 1 with a warning.
+- Volumes are 100 chapters, titled by the full range even when partly filled (`Name (501 - 600)`), so re-uploading replaces the same Calibre book. Description says how full it is; series = novel name, series index = volume number.
+- Only volumes that got new chapters are rebuilt. `build` rebuilds all of them, and re-applies the invisible-character filter to already-saved chapters.
+- Novels with `UploadToCalibre = true` queue each rebuilt volume in `PendingUploads` and upload it at the end of the run (add or replace; the script refuses uploads that would duplicate a same-title book). Failed uploads stay queued and are retried on the next run or with `upload <NovelIdentifier>`. So **running the scraper also writes to Calibre** for those novels.
+
+## Running the scraper
+- Ask before running the app. It launches real Chrome and hits live sites; full runs can be 1000+ requests.
+- To verify a change, run a single novel with `RunFirstChapterOnly = true`. No full loops unless asked.
+- Don't toggle `IsEnabled` on novels without asking; which novels are active is the user's call.
+- Don't add or tune site-protection bypasses (FlareSolverr, undetected-driver settings, CAPTCHA handling) unless asked.
+- Keep the existing throttling delays (5s before / 2s after each chapter) unless a change is approved.
+
+## Code & config
+- `NovelSiteCollection.cs` is user data: add/edit entries when asked, never delete or "clean up" existing ones (including commented-out URLs).
+- Long-term goal (not current focus): move novel configs out of code into JSON (e.g. `novel.json`) so updating a novel doesn't require a commit. Don't start this unless asked, but avoid changes that make it harder.
+- .NET 10 (upgraded from 7 on 2026-11-15, user-approved), C#, nullable enabled. Windows-only (cover drawing uses System.Drawing). No framework changes or new NuGet packages without asking.
+- ChromeDriver is not pinned: `Program.cs` calls `ChromeDriverInstaller().Auto()` (from Selenium.UndetectedChromeDriver) once at startup to fetch the driver matching installed Chrome. Don't re-add the `Selenium.WebDriver.ChromeDriver` package.
+- Keep `dotnet build WebScrape.sln` passing. There are no tests yet.
+- Don't touch `bin/`, `obj/`, `.vs/`, or generated output (`novels/`, old timestamped folders, `.epub` files), except through the app's own commands. Never hand-edit `state.json`.
+
+## Calibre server (allowlist only)
+- The only allowed writes to Calibre are uploads via `scripts/calibre-upload.ps1`: run directly (dry run first), or by the app's auto-upload, which calls the same script. Read-only `calibredb` lookups (`list`, `search`, `show_metadata`, `list_categories`) are fine. See `.claude/skills/calibre/SKILL.md`.
+- Never delete books, remove formats, edit metadata, or call the Content Server's `/cdb/` API directly. These are blocked in `.claude/settings.json`; don't work around the block. Anything beyond upload needs the user's explicit approval for that specific action.
+- Never write to the desktop's local Calibre library (it's a one-way Syncthing copy of the server).
+
+## Workflow
+- `TODO.md` is the task list. Keep it updated as tasks are done or discovered.
+- Small, targeted changes; explain what changed and why.
+- Don't commit or push unless asked. `git` works through the Bash tool (it isn't on PowerShell's PATH); the user also uses Fork.
+
+## Content cleaning
+`NovelSite.CleanBodyScript` removes elements hidden on the live page (anti-scraping junk text, aria-hidden, display:none, sr-only clipping), script/style tags, and `ExcludedSelectors`. `StripInvisibleChars` removes invisible watermark characters: zero-width chars, soft hyphens, and variation selectors (U+FE00-FE0F, U+E0000-E01EF). Fenrirealm hides more junk than real text (~125k junk chars vs ~30k real per chapter), so hidden-text volume alone is not a sign of a problem. It also embeds a binary watermark of U+E0100-E0102 characters (~4,500 per chapter) that browsers don't draw but Kobo e-readers show as boxes. When checking EPUBs, scan for any private-use or astral (surrogate-pair) characters, not just known ones.
