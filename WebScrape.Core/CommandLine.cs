@@ -26,7 +26,11 @@ namespace WebScrape
 
     public sealed record ListCommand : Command;
     public sealed record BuildCommand(string Novel) : Command;
-    public sealed record UploadCommand(string Novel) : Command;
+    /// <summary>`upload &lt;Novel&gt; [--dry-run]`: upload (or just check) the volumes queued in the novel's PendingUploads.</summary>
+    public sealed record UploadCommand(string Novel, bool DryRun = false) : Command;
+
+    /// <summary>`upload-file &lt;path.epub&gt; [--dry-run] [--author "X"] [--allow-duplicate]`: upload one EPUB by hand.</summary>
+    public sealed record UploadFileCommand(string Path, bool DryRun = false, string? Author = null, bool AllowDuplicate = false) : Command;
     public sealed record ImportCommand(string Novel, string Folder, string UrlPattern) : Command;
 
     /// <summary>The arguments didn't make sense; Message says why (the usage text is printed after it).</summary>
@@ -42,7 +46,10 @@ namespace WebScrape
                                                               --no-upload  don't upload to Calibre this run
               WebScrape list                                every novel: enabled, site, chapters, last run, uploads
               WebScrape build <Novel>                       rebuild all EPUBs from saved chapters (no web requests)
-              WebScrape upload <Novel>                      retry volumes still queued for Calibre upload
+              WebScrape upload <Novel> [--dry-run]          upload volumes still queued for Calibre (--dry-run: only show what it would do)
+              WebScrape upload-file <path.epub> [--dry-run] [--author "Name"] [--allow-duplicate]
+                  upload one EPUB: adds a new book, or replaces the EPUB of the book with the same title + author.
+                  Refuses if it would duplicate a same-title book with another author, unless --allow-duplicate.
               WebScrape import <Novel> <folder> <urlPattern>
                   one-time import of an old output folder; {n} in urlPattern = chapter number
             <Novel> is the novel's NovelIdentifier from config/novels.json (or novels/novels.json).
@@ -59,10 +66,43 @@ namespace WebScrape
                 "run" => ParseRun(rest),
                 "list" => rest.Count == 0 ? new ListCommand() : new UsageError("list takes no arguments."),
                 "build" => rest.Count == 1 ? new BuildCommand(rest[0]) : new UsageError("build needs exactly one <Novel>."),
-                "upload" => rest.Count == 1 ? new UploadCommand(rest[0]) : new UsageError("upload needs exactly one <Novel>."),
+                "upload" => ParseUpload(rest),
+                "upload-file" => ParseUploadFile(rest),
                 "import" => rest.Count == 3 ? new ImportCommand(rest[0], rest[1], rest[2]) : new UsageError("import needs <Novel> <folder> <urlPattern>."),
                 _ => new UsageError($"Unknown command '{args[0]}'."),
             };
+        }
+
+        private static Command ParseUpload(List<string> args)
+        {
+            var dryRun = args.Remove("--dry-run");
+            if (args.FirstOrDefault(a => a.StartsWith("--")) is string unknown) { return new UsageError($"Unknown option '{unknown}' for upload."); }
+            return args.Count == 1 ? new UploadCommand(args[0], dryRun) : new UsageError("upload needs exactly one <Novel>.");
+        }
+
+        private static Command ParseUploadFile(List<string> args)
+        {
+            string? path = null;
+            string? author = null;
+            bool dryRun = false, allowDuplicate = false;
+            for (var i = 0; i < args.Count; i++)
+            {
+                switch (args[i])
+                {
+                    case "--dry-run": dryRun = true; break;
+                    case "--allow-duplicate": allowDuplicate = true; break;
+                    case "--author":
+                        if (i + 1 >= args.Count || args[i + 1].Length == 0) { return new UsageError("--author needs a name."); }
+                        author = args[++i];
+                        break;
+                    default:
+                        if (args[i].StartsWith("--")) { return new UsageError($"Unknown option '{args[i]}' for upload-file."); }
+                        if (path != null) { return new UsageError("upload-file takes one <path.epub>."); }
+                        path = args[i];
+                        break;
+                }
+            }
+            return path == null ? new UsageError("upload-file needs a <path.epub>.") : new UploadFileCommand(path, dryRun, author, allowDuplicate);
         }
 
         private static Command ParseRun(List<string> args)

@@ -31,6 +31,12 @@ public class CommandLineTests
     [InlineData(new[] { "build" }, "build needs")]
     [InlineData(new[] { "import", "GW", "folder" }, "import needs")]
     [InlineData(new[] { "frobnicate" }, "Unknown command 'frobnicate'")]
+    [InlineData(new[] { "upload", "GW", "--force" }, "Unknown option '--force' for upload")]
+    [InlineData(new[] { "upload", "--dry-run" }, "upload needs")]
+    [InlineData(new[] { "upload-file" }, "upload-file needs")]
+    [InlineData(new[] { "upload-file", "a.epub", "b.epub" }, "one <path.epub>")]
+    [InlineData(new[] { "upload-file", "a.epub", "--author" }, "--author needs")]
+    [InlineData(new[] { "upload-file", "a.epub", "--yes" }, "Unknown option '--yes'")]
     public void BadArguments_GiveAClearMessage(string[] args, string expected)
     {
         var error = Assert.IsType<UsageError>(CommandLine.Parse(args));
@@ -43,6 +49,10 @@ public class CommandLineTests
         Assert.IsType<ListCommand>(CommandLine.Parse(new[] { "list" }));
         Assert.Equal(new BuildCommand("GW"), CommandLine.Parse(new[] { "build", "GW" }));
         Assert.Equal(new UploadCommand("GW"), CommandLine.Parse(new[] { "upload", "GW" }));
+        Assert.Equal(new UploadCommand("GW", DryRun: true), CommandLine.Parse(new[] { "upload", "--dry-run", "GW" }));
+        Assert.Equal(new UploadFileCommand("v.epub"), CommandLine.Parse(new[] { "upload-file", "v.epub" }));
+        Assert.Equal(new UploadFileCommand("v.epub", DryRun: true, Author: "Kim Ga", AllowDuplicate: true),
+            CommandLine.Parse(new[] { "upload-file", "--author", "Kim Ga", "v.epub", "--allow-duplicate", "--dry-run" }));
         Assert.Equal(new ImportCommand("GW", "old", "https://x/{n}"), CommandLine.Parse(new[] { "import", "GW", "old", "https://x/{n}" }));
     }
 

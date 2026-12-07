@@ -255,3 +255,30 @@ public class ConfigFileTests : IDisposable
         Assert.Contains(log.Lines, l => l.Level == LogLevel.Warning && l.Message.Contains("Try switching S to Default"));
     }
 }
+
+/// <summary>The samples in config/examples load exactly as the README says, so they can be copied as they are.</summary>
+public class ConfigExampleTests
+{
+    private static string Example(string name) => Path.Combine(NovelStore.FindRepoRoot(), "config", "examples", name);
+
+    [Fact]
+    public void SiteOverridesExample_Loads_CustomOnAndDefaultOff()
+    {
+        var sites = SiteProfileSet.LoadFrom(TestConfig.StockSitesPath, Example(SiteProfileSet.OverridesFileName));
+        Assert.Empty(sites.Warnings());
+        Assert.Equal("//a[@rel='next']", sites.Effective("Fenrirealm").NextButtonXPath);
+        Assert.Equal(TestConfig.StockSites().Effective("JadeScrolls").BodyXPath, sites.Effective("JadeScrolls").BodyXPath);
+    }
+
+    [Fact]
+    public void NovelsExample_AddsDisabledNovels_ToTheStockList()
+    {
+        var stock = TestConfig.StockNovels();
+        var novels = NovelCatalog.LoadFrom(TestConfig.StockNovelsPath, Example(NovelCatalog.FileName), TestConfig.StockSites());
+
+        Assert.Equal(stock.Count + 2, novels.Count);
+        var known = novels.Single(n => n.NovelIdentifier == "ExampleNovelOnAKnownSite");
+        Assert.Equal(TestConfig.StockSites().Effective("JadeScrolls").BodyXPath, known.BodyXPath); // from the profile
+        Assert.All(novels.Where(n => n.NovelIdentifier.StartsWith("Example")), n => Assert.False(n.IsEnabled));
+    }
+}

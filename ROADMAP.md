@@ -39,8 +39,9 @@ commit. Design in [0003](docs/adr/0003-site-profiles-with-overrides.md).
   data folder later is just moving entries between the two files.
 - ~~Scraper reports progress through a logger instead of writing to the console, so the UI can show it~~ done
   2026-12-07 (1b): `IScrapeLog` in Core, no logging package needed.
-- Move the Calibre upload from the PowerShell script into `WebScrape.Core` (C#, still calling `calibredb`), with tests
-  ([0006](docs/adr/0006-calibre-upload-from-container.md)). Can be its own PR right after the split.
+- ~~Move the Calibre upload from the PowerShell script into `WebScrape.Core` (C#, still calling `calibredb`), with tests~~
+  done 2026-12-07 (1c) ([0006](docs/adr/0006-calibre-upload-from-container.md)): script deleted; adds `upload --dry-run`
+  and `upload-file`.
 - `state.json`, chapters and EPUBs don't change.
 
 ## Phase 2: commands

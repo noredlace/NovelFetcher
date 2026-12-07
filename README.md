@@ -13,8 +13,8 @@ that can be uploaded to my self-hosted Calibre server.
 
 - .NET 10 SDK
 - Google Chrome (the matching ChromeDriver is downloaded at startup)
-- For Calibre uploads: PowerShell 7 (`pwsh`), Calibre's `calibredb`, and `config/calibre.json`
-  (copy `config/calibre.example.json` and fill it in; the real file is git-ignored)
+- For Calibre uploads: Calibre's `calibredb` and `config/calibre.json` (copy `config/calibre.example.json`
+  and fill it in; the real file is git-ignored). The `CALIBRE_*` environment variables override it.
 
 ## Running it
 
@@ -24,7 +24,8 @@ dotnet run --project WebScrape.Web -- run <Novel>                   # catch up o
 dotnet run --project WebScrape.Web -- run <Novel> --max 10 --no-upload   # at most 10 new chapters, no Calibre
 dotnet run --project WebScrape.Web -- list                          # every novel: enabled, site, chapters, last run
 dotnet run --project WebScrape.Web -- build <Novel>                 # rebuild all EPUBs from saved chapters (no web requests)
-dotnet run --project WebScrape.Web -- upload <Novel>                # retry Calibre uploads that failed
+dotnet run --project WebScrape.Web -- upload <Novel> [--dry-run]    # retry Calibre uploads that failed
+dotnet run --project WebScrape.Web -- upload-file <path.epub> --dry-run   # upload one EPUB (drop --dry-run to do it)
 dotnet run --project WebScrape.Web -- import <Novel> <folder> <urlPattern>   # one-time import of an old output folder
 ```
 
@@ -60,6 +61,7 @@ Novels are listed in `config/novels.json`. For a site that already has a profile
 - Misspelled field names are reported as errors instead of being ignored.
 - `config/novels.json` is in the repo. For local changes that shouldn't be committed, put entries in
   `novels/novels.json`: same format, and an entry with the same `NovelIdentifier` replaces the stock one.
+  [`config/examples/`](config/examples/README.md) has samples to copy for both local files, with steps.
 - A new site needs its own profile in `config/sites.json`: XPaths for the chapter title, the chapter text and the
   Next button.
 - If a site changes its layout before the stock profile is fixed, override just the broken fields in

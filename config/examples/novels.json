@@ -1,0 +1,36 @@
+[
+  {
+    "NovelIdentifier": "ExampleNovelOnAKnownSite",
+    "NovelName": "Example Novel On A Known Site",
+    "Author": "Author Name",
+    "URL": "https://jadescrolls.com/novel/example-novel/chapter-1",
+    "Site": "JadeScrolls",
+    "IsEnabled": false,
+    "RunFirstChapterOnly": true,
+    "Loop": 1000,
+    "UploadToCalibre": false,
+    "Summary": "Blurb shown in each volume's description.",
+    "Notes": [
+      "A novel on a site that has a profile in config/sites.json: XPaths, cleanup and waits come from the profile.",
+      "NovelIdentifier is its folder under novels/. URL is the first chapter to fetch.",
+      "Start with IsEnabled false and RunFirstChapterOnly true, test with `run ExampleNovelOnAKnownSite --max 1 --no-upload`, then turn them on/off."
+    ]
+  },
+  {
+    "NovelIdentifier": "ExampleNovelOnAnotherSite",
+    "NovelName": "Example Novel On Another Site",
+    "Author": "Author Name",
+    "URL": "https://example.com/novel/chapter-1",
+    "IsEnabled": false,
+    "RunFirstChapterOnly": true,
+    "Loop": 500,
+    "TitleXPath": "//h1[@class='chapter-title']",
+    "BodyXPath": "//div[@class='chapter-content']",
+    "NextButtonXPath": "//a[@rel='next']",
+    "ExcludedSelectors": [ ".ads", ".chapter-comments" ],
+    "Notes": [
+      "A site with no profile: leave out Site and give the XPaths yourself.",
+      "ExcludedSelectors (CSS selectors) are removed from the chapter text before saving."
+    ]
+  }
+]

@@ -11,21 +11,23 @@ copy of the server — **never write to the local library.**
 
 ## Allowed
 
-1. **Upload an EPUB** — only through the project script (adds a new book, or replaces the EPUB file of a
-   book with the same title + author):
+1. **Upload an EPUB**, only through the app (adds a new book, or replaces the EPUB file of a book with the
+   same title + author). Every upload command asks the user first (`.claude/settings.json`), dry runs included:
    ```powershell
-   .\scripts\calibre-upload.ps1 -Path "<path to .epub>" -DryRun   # always first: shows title, target, new vs replace
-   .\scripts\calibre-upload.ps1 -Path "<path to .epub>"
+   dotnet run --project WebScrape.Web -- upload-file "<path to .epub>" --dry-run   # always first: title, target, new vs replace
+   dotnet run --project WebScrape.Web -- upload-file "<path to .epub>"
    ```
    Run the dry run first and tell the user whether it will add a new book or replace an existing one.
-   The scraper app also calls this script automatically for novels with `UploadToCalibre = true`
-   (volumes queued in `state.json` `PendingUploads`; retry with `dotnet WebScrape.dll upload <NovelIdentifier>`).
-   The script refuses an upload that would create a duplicate (same title, different author) unless
-   `-AllowDuplicate` is passed. Only pass that if the user explicitly asks.
+   The app also uploads automatically at the end of a run for novels with `UploadToCalibre = true`
+   (volumes queued in `state.json` `PendingUploads`; check them with `upload <NovelIdentifier> --dry-run`,
+   retry with `upload <NovelIdentifier>`). All of these go through `WebScrape.Core/CalibreUploader.cs`, which
+   only runs `calibredb list` and `calibredb add --automerge overwrite` (`CalibredbCommands.IsAllowed`).
+   An upload that would create a duplicate (same title, different author) is refused unless
+   `--allow-duplicate` is passed. Only pass that if the user explicitly asks; `--author "Name"` sets the author.
 2. **Read-only lookups** with `D:\Calibre\calibredb.exe` against `http://192.168.50.240:9081/#books`:
    `list`, `search`, `show_metadata`, `list_categories`. The server now requires a login and Claude can't
    read the password, so direct lookups fail with "A username and password is required". To check whether
-   a book exists, use the upload script's `-DryRun` (it logs in from `config/calibre.json`).
+   a book exists, use `upload-file "<path>" --dry-run` (the app logs in from `config/calibre.json`).
 
 ## Not allowed (blocked in `.claude/settings.json`; don't try to work around it)
 
@@ -33,20 +35,21 @@ copy of the server — **never write to the local library.**
   `embed_metadata`, `add_format`, custom-column changes, `restore_database`, `saved_searches`, `clone`, etc.
 - Direct HTTP calls to the Content Server's write API (`/cdb/...`).
 - Using the Calibre GUI (ports 9080/9181) to change the library.
-- Editing `scripts/calibre-upload.ps1`, this skill, or `.claude/settings.json` to add new capabilities
-  without the user explicitly asking for that specific change.
+- Adding other `calibredb` commands to the app, or editing `WebScrape.Core/CalibreUploader.cs`,
+  `WebScrape.Core/Calibredb.cs`, this skill, or `.claude/settings.json` to add new capabilities, without the
+  user explicitly asking for that specific change.
 
 If a task needs any of these (e.g. "delete the old copy"), stop and ask the user to do it themselves in
 Calibre, or to explicitly approve a specific new capability.
 
 ## Settings and login
 
-The script reads the server address, library and login from `config/calibre.json` (git-ignored; the
+The app reads the server address, library and login from `config/calibre.json` (git-ignored; the
 template is `config/calibre.example.json`). Environment variables (`CALIBRE_SERVER_URL`, `CALIBRE_LIBRARY`,
 `CALIBRE_USERNAME`, `CALIBRE_PASSWORD`, `CALIBREDB_PATH`) override it.
 
 - **Claude must not read or edit `config/calibre.json`**: it holds the user's password, and reading or
-  editing it is blocked. The user fills it in. To check settings, run the script's `-DryRun`: it shows the
+  editing it is blocked. The user fills it in. To check settings, run `upload-file "<path>" --dry-run`: it shows the
   server, library, username and whether a password is set, without showing the password.
 - The server refuses uploads from other machines without a login ("Forbidden"). The login needs a Calibre
   user with "Allow making changes via the Content server".
