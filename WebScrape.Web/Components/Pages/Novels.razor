@@ -1,0 +1,116 @@
+@page "/"
+@inherits LivePage
+
+<PageTitle>Novels · WebScrape</PageTitle>
+
+<div class="d-flex align-items-center mb-3">
+    <h1 class="h3 mb-0 me-auto">Novels</h1>
+    <div class="form-check form-switch">
+        <input id="show-all" class="form-check-input" type="checkbox" @bind="showAll" />
+        <label class="form-check-label" for="show-all">Show all (@rows.Count)</label>
+    </div>
+</div>
+
+@if (snapshot.Error != null)
+{
+    <div class="alert alert-danger">Couldn't load the config: @snapshot.Error</div>
+}
+@foreach (var warning in snapshot.Warnings)
+{
+    <div class="alert alert-warning py-2">@warning</div>
+}
+@if (message != null)
+{
+    <div class="alert alert-info alert-dismissible py-2">
+        @message
+        <button type="button" class="btn-close" @onclick="() => message = null"></button>
+    </div>
+}
+
+<table class="table table-sm align-middle">
+    <thead>
+        <tr>
+            <th>Novel</th>
+            <th>Site</th>
+            <th class="text-end">Chapters</th>
+            <th>Last chapter saved</th>
+            <th>Status</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var row in Visible)
+        {
+            var novel = snapshot.Find(row.Novel);
+            var job = Runs.ActiveJob(row.Novel);
+            <tr>
+                <td>
+                    <a href="novels/@Uri.EscapeDataString(row.Novel)">@(novel?.NovelName is { Length: > 0 } name ? name : row.Novel)</a>
+                    <div class="small text-body-secondary">
+                        @row.Novel
+                        @if (row.Enabled) { <span class="badge text-bg-light border ms-1">enabled</span> }
+                        @if (row.Upload) { <span class="badge text-bg-light border ms-1">uploads</span> }
+                        @if (row.PendingUploads > 0) { <span class="badge text-bg-warning ms-1">@row.PendingUploads to upload</span> }
+                    </div>
+                </td>
+                <td>@row.Site</td>
+                <td class="text-end">@(row.LastChapter > 0 ? row.LastChapter.ToString() : "-")</td>
+                <td class="small">@(row.LastRun?.ToString("yyyy-MM-dd HH:mm") ?? "never")</td>
+                <td><JobStatus Job="job" Result="lastResults.GetValueOrDefault(row.Novel)" Compact="true" /></td>
+                <td class="text-end text-nowrap">
+                    @if (job != null)
+                    {
+                        <button class="btn btn-sm btn-outline-danger" disabled="@job.StopRequested" @onclick="() => Stop(row.Novel)">
+                            @(job.StopRequested ? "Stopping..." : "Stop")
+                        </button>
+                    }
+                    else if (novel != null)
+                    {
+                        <button class="btn btn-sm btn-primary" title="@(novel.UploadToCalibre ? "Catch up, then upload changed volumes to Calibre" : "Catch up (no Calibre upload)")"
+                                @onclick="() => Run(novel)">
+                            Run@(novel.UploadToCalibre ? " + upload" : "")
+                        </button>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@if (!showAll && rows.Count > Visible.Count())
+{
+    <p class="small text-body-secondary">@(rows.Count - Visible.Count()) novel(s) with no progress and not enabled are hidden.</p>
+}
+
+@code {
+    private NovelLibrary.Snapshot snapshot = new(null, Array.Empty<Novel>(), Array.Empty<string>(), null);
+    private List<NovelStatus> rows = new();
+    private Dictionary<string, RunResult> lastResults = new();
+    private bool showAll;
+    private string? message;
+
+    /// <summary>Enabled novels, novels with progress and anything running; all with "Show all".</summary>
+    private IEnumerable<NovelStatus> Visible => rows.Where(r => showAll || r.Enabled || r.ChaptersSaved > 0 || Runs.ActiveJob(r.Novel) != null);
+
+    protected override void Reload()
+    {
+        snapshot = Library.Load();
+        rows = snapshot.Sites == null ? new() : NovelStatus.For(snapshot.Novels, snapshot.Sites);
+        lastResults = rows
+            .Select(r => (r.Novel, Result: Runs.History.LastResult(r.Novel)))
+            .Where(x => x.Result != null)
+            .ToDictionary(x => x.Novel, x => x.Result!);
+    }
+
+    private void Run(Novel novel)
+    {
+        var job = Runs.TryStart(novel, JobKind.Run, RunOptions.None, out var refusal);
+        message = job == null ? refusal : $"Started {novel.NovelIdentifier}.";
+        Reload();
+    }
+
+    private void Stop(string id)
+    {
+        if (Runs.Stop(id)) { message = $"Stopping {id} after the chapter in progress."; }
+    }
+}

@@ -1,0 +1,37 @@
+@* A novel's state: the running job, or how the last job ended. *@
+
+@if (Job != null)
+{
+    <span class="badge text-bg-primary">@(Job.StopRequested ? "Stopping" : "Running") @Kind(Job.Kind)</span>
+    <span class="small text-body-secondary ms-1">since @Job.Started.LocalDateTime.ToString("HH:mm")</span>
+    @if (Compact && Job.Lines.LastOrDefault() is LogLine last)
+    {
+        <div class="result text-truncate" style="max-width: 40rem" title="@last.Message">@last.Message</div>
+    }
+}
+else if (Result != null)
+{
+    <span class="badge @BadgeClass(Result.Outcome)">@Kind(Result.Kind): @Result.Outcome</span>
+    <span class="small text-body-secondary ms-1">@Result.Finished.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</span>
+    <div class="result @(Compact ? "text-truncate" : "")" style="@(Compact ? "max-width: 40rem" : "")" title="@Result.Summary">@Result.Summary</div>
+}
+else
+{
+    <span class="small text-body-secondary">No runs recorded yet</span>
+}
+
+@code {
+    [Parameter] public RunJob? Job { get; set; }
+    [Parameter] public RunResult? Result { get; set; }
+    /// <summary>One line, cut to fit a table cell (the full text is in the tooltip).</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    private static string Kind(JobKind kind) => kind.ToString().ToLowerInvariant();
+
+    private static string BadgeClass(RunOutcome outcome) => outcome switch
+    {
+        RunOutcome.Stopped or RunOutcome.Failed => "text-bg-danger",
+        RunOutcome.Cancelled => "text-bg-secondary",
+        _ => "text-bg-success",
+    };
+}

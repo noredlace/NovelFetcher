@@ -63,6 +63,9 @@ access via VPN). Plain Bootstrap.
 - ~~3a, before any page: a run service in Core~~ done 2026-12-07 ([0009](docs/adr/0009-run-service.md)). One job (run, rebuild or
   upload) per novel at a time, Stop between chapters, a result for each run (up to date, stopped with the reason,
   failed), and a log file per run. The CLI moves onto it first.
+- ~~3b: the web host and the first pages~~ done 2026-12-07: no arguments start the UI (`run --enabled` is the old
+  default); Novels list with status and Run/Stop; a page per novel with run options, Rebuild, Upload pending, live
+  log and past logs. Next: add/edit novel, site overrides, settings.
 
 - Novel list with status (idle / running / stopped with the reason, e.g. login wall or layout change), last run,
   next scheduled run; Run, Rebuild EPUBs and Upload pending buttons. Failed runs show here, no notifications.

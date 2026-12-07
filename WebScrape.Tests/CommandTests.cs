@@ -7,7 +7,14 @@ namespace WebScrape.Tests;
 public class CommandLineTests
 {
     [Fact]
-    public void NoArguments_ScrapesEnabledNovels() => Assert.IsType<ScrapeEnabledCommand>(CommandLine.Parse(Array.Empty<string>()));
+    public void NoArguments_StartsTheWebUI() => Assert.Equal(new ServeCommand(Array.Empty<string>()), CommandLine.Parse(Array.Empty<string>()));
+
+    [Fact]
+    public void Serve_PassesItsArgumentsToAspNet() =>
+        Assert.Equal(new ServeCommand(new[] { "--urls", "http://0.0.0.0:5080" }), CommandLine.Parse(new[] { "serve", "--urls", "http://0.0.0.0:5080" }));
+
+    [Fact]
+    public void RunEnabled_ScrapesEnabledNovels() => Assert.IsType<ScrapeEnabledCommand>(CommandLine.Parse(new[] { "run", "--enabled" }));
 
     [Theory]
     [InlineData(new[] { "run", "GW" }, "GW", null, false)]
@@ -31,6 +38,7 @@ public class CommandLineTests
     [InlineData(new[] { "build" }, "build needs")]
     [InlineData(new[] { "import", "GW", "folder" }, "import needs")]
     [InlineData(new[] { "frobnicate" }, "Unknown command 'frobnicate'")]
+    [InlineData(new[] { "run", "--enabled", "GW" }, "run --enabled takes no other arguments")]
     [InlineData(new[] { "upload", "GW", "--force" }, "Unknown option '--force' for upload")]
     [InlineData(new[] { "upload", "--dry-run" }, "upload needs")]
     [InlineData(new[] { "upload-file" }, "upload-file needs")]

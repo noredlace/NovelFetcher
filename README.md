@@ -19,7 +19,8 @@ that can be uploaded to my self-hosted Calibre server.
 ## Running it
 
 ```
-dotnet run --project WebScrape.Web                                  # catch up every enabled novel
+dotnet run --project WebScrape.Web                                  # web UI on http://localhost:5080
+dotnet run --project WebScrape.Web -- run --enabled                 # catch up every enabled novel
 dotnet run --project WebScrape.Web -- run <Novel>                   # catch up one novel, enabled or not
 dotnet run --project WebScrape.Web -- run <Novel> --max 10 --no-upload   # at most 10 new chapters, no Calibre
 dotnet run --project WebScrape.Web -- list                          # every novel: enabled, site, chapters, last run, last result
@@ -34,6 +35,17 @@ edited. Set `WEBSCRAPE_NOVELS_DIR` to use a different data folder (handy for a t
 
 A run stops by itself at the newest chapter, at a paid/locked chapter, or if something looks wrong (missing title,
 chapter numbers going backwards). Everything saved up to that point is kept.
+
+## Web UI
+
+Start it with no arguments and open http://localhost:5080. The Novels page lists every novel with its progress and
+how its last run ended, with Run and Stop buttons. Each novel's page has the run options (max chapters, Calibre
+upload on/off for that run), Rebuild EPUBs, uploading queued volumes, a live log while a job runs, and the logs of
+earlier runs.
+
+It has no login and is meant for this PC and the home network only. It listens on localhost unless told otherwise:
+`serve --urls http://0.0.0.0:5080` makes it reachable from the network (for remote access, use a VPN, never port
+forwarding). Closing it (Ctrl+C) stops running jobs after their chapter in progress.
 
 ## Adding a novel
 
@@ -78,7 +90,7 @@ Novels are listed in `config/novels.json`. For a site that already has a profile
 ## Projects
 
 - `WebScrape.Core`: the scraper, cleanup, storage, EPUB building, covers and Calibre upload
-- `WebScrape.Web`: the program you run (later also the web UI)
+- `WebScrape.Web`: the program you run: the web UI, and the commands above
 - `WebScrape.Tests`: offline tests
 
 ## Output

@@ -1,0 +1,205 @@
+@page "/novels/{Id}"
+@inherits LivePage
+
+<PageTitle>@(novel?.NovelName ?? Id) · WebScrape</PageTitle>
+
+<nav class="mb-2 small"><a href="">Novels</a> / @Id</nav>
+
+@if (snapshot.Error != null)
+{
+    <div class="alert alert-danger">Couldn't load the config: @snapshot.Error</div>
+}
+else if (novel == null)
+{
+    <h1 class="h3">Not found</h1>
+    <p>No novel with NovelIdentifier <code>@Id</code> in the novel list.</p>
+}
+else
+{
+    <h1 class="h3 mb-0">@(novel.NovelName.Length > 0 ? novel.NovelName : novel.NovelIdentifier)</h1>
+    <p class="text-body-secondary">
+        @if (novel.Author.Length > 0) { <span>@novel.Author · </span> }
+        @(status?.Site ?? "-")
+        @if (novel.IsEnabled) { <span class="badge text-bg-light border ms-1">enabled</span> }
+        @if (novel.UploadToCalibre) { <span class="badge text-bg-light border ms-1">uploads to Calibre</span> }
+    </p>
+
+    @if (message != null)
+    {
+        <div class="alert alert-info alert-dismissible py-2">
+            @message
+            <button type="button" class="btn-close" @onclick="() => message = null"></button>
+        </div>
+    }
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-header">Progress</div>
+                <div class="card-body small">
+                    @if (state == null || state.Chapters.Count == 0)
+                    {
+                        <p class="mb-1">No chapters saved yet. The first run starts at <a href="@novel.URL" target="_blank" rel="noreferrer">the first chapter</a>.</p>
+                    }
+                    else
+                    {
+                        <dl class="row mb-0">
+                            <dt class="col-5">Chapters saved</dt><dd class="col-7">@state.Chapters.Count</dd>
+                            <dt class="col-5">Last chapter</dt>
+                            <dd class="col-7"><a href="@state.LastChapterUrl" target="_blank" rel="noreferrer">@state.LastChapterNumber: @state.LastChapterTitle</a></dd>
+                            <dt class="col-5">Last saved</dt><dd class="col-7">@state.UpdatedAt.ToString("yyyy-MM-dd HH:mm")</dd>
+                            <dt class="col-5">Run limit</dt><dd class="col-7">@novel.Loop new chapters@(novel.RunFirstChapterOnly ? " (first chapter only)" : "")</dd>
+                            <dt class="col-5">Waiting to upload</dt>
+                            <dd class="col-7">
+                                @if (state.PendingUploads.Count == 0) { <span>none</span> }
+                                @foreach (var file in state.PendingUploads) { <div>@file</div> }
+                            </dd>
+                        </dl>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-header">Status</div>
+                <div class="card-body">
+                    <JobStatus Job="job" Result="lastResult" />
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-header">Actions</div>
+                <div class="card-body">
+                    @if (job != null)
+                    {
+                        <p class="small">A @job.Kind.ToString().ToLowerInvariant() job is running. Stop ends it after the chapter in progress has been saved.</p>
+                        <button class="btn btn-outline-danger" disabled="@job.StopRequested" @onclick="Stop">@(job.StopRequested ? "Stopping..." : "Stop")</button>
+                    }
+                    else
+                    {
+                        <div class="row g-2 align-items-center mb-2">
+                            <label class="col-auto col-form-label col-form-label-sm" for="max">Max new chapters</label>
+                            <div class="col-5">
+                                <input id="max" class="form-control form-control-sm" type="number" min="1" placeholder="@novel.Loop" @bind="maxChapters" />
+                            </div>
+                        </div>
+                        @if (novel.UploadToCalibre)
+                        {
+                            <div class="form-check mb-2">
+                                <input id="upload" class="form-check-input" type="checkbox" @bind="upload" />
+                                <label class="form-check-label small" for="upload">Upload changed volumes to Calibre</label>
+                            </div>
+                        }
+                        <button class="btn btn-primary" @onclick="Run">Run</button>
+                        <hr />
+                        <button class="btn btn-sm btn-outline-secondary" title="Rebuild every volume from saved chapters (no web requests, no upload)" @onclick="() => Start(JobKind.Build, RunOptions.None)">Rebuild EPUBs</button>
+                        @if (state?.PendingUploads.Count > 0)
+                        {
+                            <button class="btn btn-sm btn-outline-secondary ms-1" title="Show what the upload would do, without uploading" @onclick="() => Start(JobKind.Upload, new RunOptions(DryRun: true))">Check uploads</button>
+                            <button class="btn btn-sm btn-outline-warning ms-1" title="Upload the queued volumes to Calibre now" @onclick="() => Start(JobKind.Upload, RunOptions.None)">Upload @state.PendingUploads.Count to Calibre</button>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (job != null)
+    {
+        <h2 class="h5">Live log</h2>
+        <LogView Lines="job.Lines.Select(l => l.ToString()).ToList()" />
+    }
+    else
+    {
+        <div class="d-flex align-items-center mb-2">
+            <h2 class="h5 mb-0 me-3">Logs</h2>
+            @if (logs.Count > 0)
+            {
+                <select class="form-select form-select-sm w-auto" value="@selectedLog" @onchange="SelectLog">
+                    @foreach (var name in logs) { <option value="@name">@name</option> }
+                </select>
+            }
+        </div>
+        @if (logs.Count == 0)
+        {
+            <p class="small text-body-secondary">No logs yet. Each run, rebuild and upload keeps one (the newest @FileRunHistory.KeepLogs).</p>
+        }
+        else
+        {
+            <LogView Lines="selectedLogLines" />
+        }
+    }
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private NovelLibrary.Snapshot snapshot = new(null, Array.Empty<Novel>(), Array.Empty<string>(), null);
+    private Novel? novel;
+    private NovelStatus? status;
+    private NovelState? state;
+    private RunJob? job;
+    private RunResult? lastResult;
+    private IReadOnlyList<string> logs = Array.Empty<string>();
+    private string? selectedLog;
+    private IReadOnlyList<string> selectedLogLines = Array.Empty<string>();
+    private int? maxChapters;
+    private bool upload = true;
+    private string? message;
+
+    protected override void OnParametersSet() => Reload();
+
+    protected override void Reload()
+    {
+        snapshot = Library.Load();
+        novel = snapshot.Find(Id);
+        if (novel == null || snapshot.Sites == null) { return; }
+
+        status = NovelStatus.For(new[] { novel }, snapshot.Sites).FirstOrDefault();
+        state = NovelStore.ReadState(NovelStore.RootDirectory, novel.NovelIdentifier);
+        var wasRunning = job != null;
+        job = Runs.ActiveJob(novel.NovelIdentifier);
+        lastResult = Runs.History.LastResult(novel.NovelIdentifier);
+
+        var newLogs = Runs.History.Logs(novel.NovelIdentifier);
+        // Show the newest log by default, and switch to it when a job has just finished.
+        if (selectedLog == null || !newLogs.Contains(selectedLog) || (wasRunning && job == null))
+        {
+            LoadLog(newLogs.FirstOrDefault());
+        }
+        logs = newLogs;
+    }
+
+    private void SelectLog(ChangeEventArgs e) => LoadLog(e.Value as string);
+
+    private void LoadLog(string? name)
+    {
+        selectedLog = name;
+        selectedLogLines = name == null || novel == null
+            ? Array.Empty<string>()
+            : Runs.History.ReadLog(novel.NovelIdentifier, name).Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 0).ToList();
+    }
+
+    private void Run()
+    {
+        if (novel == null) { return; }
+        var options = new RunOptions(MaxNewChapters: maxChapters is > 0 ? maxChapters : null, NoUpload: novel.UploadToCalibre && !upload);
+        Start(JobKind.Run, options);
+    }
+
+    private void Start(JobKind kind, RunOptions options)
+    {
+        if (novel == null) { return; }
+        var started = Runs.TryStart(novel, kind, options, out var refusal);
+        message = started == null ? refusal : null;
+        Reload();
+    }
+
+    private void Stop()
+    {
+        if (novel != null && Runs.Stop(novel.NovelIdentifier)) { message = "Stopping after the chapter in progress."; }
+    }
+}
