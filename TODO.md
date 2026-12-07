@@ -2,7 +2,9 @@
 
 ## Next up
 
-- Nothing queued.
+- **Before the next fenrirealm run:** fenrirealm first shows a "Verifying access..." spinner in the chapter area, and `ChapterWait` accepts it as a loaded chapter, so a 21-char stub gets saved (found in spike S1, see ADR 0005). Add a per-site "not ready" marker to the site profile that `ChapterWait` waits past, with a test. Affects desktop runs too.
+- Stop the run (instead of saving) when a chapter has almost no visible text (the `keptTextLength < 500` warning).
+- Novels starting Chrome at the same time crash on Linux ("Text file busy" when both patch chromedriver). Lock driver creation or give each novel its own driver copy. Needed before Docker.
 
 ## Later
 - Maybe move the other repeated configs into profiles too (lightnovelworld x3, wetriedtls/reaperscans x3, woopread/novelmx). Those sites may have changed since, so check them when one is next used.
@@ -19,6 +21,7 @@
 - The low-visible-text warning (`keptTextLength < 500`) hasn't been triggered yet.
 
 ## Done
+- 2026-12-06: Spike S1 passed: the scraper runs in a Linux Docker container with Chrome on Xvfb and got identical chapters from jadescrolls and fenrirealm. ADR 0005 accepted; findings and follow-ups recorded there. Spike code on `spike/docker-chrome` (not for merging).
 - 2026-12-06: Added `docs/adr/` (ADRs 0001-0004 accepted, 0005-0008 proposed with spikes S1/S2), reworked ROADMAP.md as spikes then phases, and rewrote README.md (what it does, requirements, commands, adding a novel, output, tests).
 - 2026-12-06: Repo made public; `master` protected by a ruleset (PR required, required `test` check, no force-push/delete, branches auto-deleted after merge). Removed the workflow's `**.md` paths-ignore so the required check runs on every PR, and added a run on every push (any branch, and master after merges).
 - 2026-12-06: Covers are back, cross-platform: `CoverGenerator` redone with SkiaSharp (MIT, no license key; the Linux NoDependencies native package needs no system libraries) and embedded DejaVu fonts (free license, `WebScrape/Fonts/DejaVu-LICENSE.txt`), same design as before. Characters the font can't draw (e.g. Korean author names) are dropped instead of drawn as boxes. ImageSharp was tried first: 3.2+/4.x fail Release builds without a Six Labors license key, and 3.1.x has unpatched advisories. Genius Blinker EPUBs rebuilt with covers; the user deleted the coverless Calibre books 366-371 and the volumes were re-uploaded with covers as 372-377 (new books take the cover from the EPUB; replacing a book's file keeps Calibre's stored cover).

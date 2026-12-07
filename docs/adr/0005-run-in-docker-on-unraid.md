@@ -19,9 +19,9 @@ Chrome through when it runs inside a container. Fenrirealm in particular has bot
 
 Run it in Docker with normal Chrome on a virtual display (Xvfb). Spike S1 passed on both sites without headless mode.
 
-What the container would look like if it goes ahead:
-- Image: the app, a pinned Chrome and matching ChromeDriver (the startup auto-download is fragile in containers).
-  Probably 1-1.5 GB.
+What the container looks like:
+- Image: the app, Chrome from Google's apt repo, Xvfb. The app's ChromeDriver auto-download worked in the spike, so
+  no pinned driver is needed. About 1.5 GB.
 - Baked in: code and default site profiles.
 - Mounted `/data`: novel list, site overrides, Calibre settings, and `novels/` (chapters, state, EPUBs).
   Anything not mounted is lost when the container updates.
