@@ -52,10 +52,13 @@ commit. Design in [0003](docs/adr/0003-site-profiles-with-overrides.md).
 
 ## Phase 3: web UI (Blazor)
 
-[0007](docs/adr/0007-blazor-ui-and-project-split.md). Served by the app; home network only.
+[0007](docs/adr/0007-blazor-ui-and-project-split.md). Served by the app; PC and home network only, no login (remote
+access via VPN). Plain Bootstrap.
 
-- Novel list with status; Run, Rebuild EPUBs and Upload pending buttons.
-- Add/edit novel: name, author, summary, first-chapter URL, site, Loop, Calibre upload toggle.
+- Novel list with status (idle / running / stopped with the reason, e.g. login wall or layout change), last run,
+  next scheduled run; Run, Rebuild EPUBs and Upload pending buttons. Failed runs show here, no notifications.
+- Add/edit novel: name, author, summary, first-chapter URL, site, Loop, Calibre upload toggle, schedule on/off.
+- Settings page: Calibre server and login, the daily schedule time, data folder.
 - Live run log with a Stop button (stops between chapters).
 - Site profiles page: Default/Custom switch, custom vs default side by side, stale-override warning.
 - Test URL: run a profile against one page and show the title, first paragraph and whether Next was found.
@@ -79,9 +82,11 @@ Depends on S1 and S2. [0005](docs/adr/0005-run-in-docker-on-unraid.md), [0006](d
 
 ## Phase 5: schedule
 
-- Catch up all enabled novels on a timer (e.g. nightly), inside the app. Uploads still follow each novel's setting.
+- One daily time (set in Settings) catches up every novel with the schedule switched on, inside the app.
+- Uploads follow each novel's `UploadToCalibre`, same as manual runs.
+- A failed scheduled run shows on the Novels page with its reason and log. No notifications.
+- Per-novel schedules: later, if needed.
 
 ## Open questions
 
-- UI reachable from the phone, or only on the PC/LAN?
 - Stable releases (version tags, a stable image tag) or just `latest`? Can wait until it's running.

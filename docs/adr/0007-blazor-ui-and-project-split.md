@@ -1,6 +1,6 @@
 # 0007: Blazor web UI, split into Core and Web projects
 
-Status: Proposed
+Status: Accepted (2026-12-07)
 Date: 2026-12-06
 
 ## Context
@@ -40,3 +40,13 @@ MudBlazor only if the plain look gets in the way (it's a new package, so ask fir
 - Home network only. Outside access would go through a reverse proxy with a login, or a VPN, never exposed directly.
 
 Low risk, so no spike planned. If wanted: a throwaway page with Run/Stop and a live log over the current scraper.
+
+## UI decisions (2026-12-07)
+
+- Look: plain Bootstrap from the template. Revisit (e.g. MudBlazor, a new package) only if it feels too plain.
+- Access: PC and home network only, no login in the app. Remote access goes through my VPN, never by exposing
+  the app.
+- Schedule: one daily time for all novels that have the schedule switched on. Per-novel schedules can come later.
+- Failures (scheduled or manual): shown on the Novels page (status with the stop reason, link to the run log). No
+  notifications for now.
+- Scheduled runs upload to Calibre like manual runs: only for novels with `UploadToCalibre` on.
