@@ -24,7 +24,7 @@ Novel web scraper: walks a novel site chapter by chapter with undetected Chrome 
 - To verify a change, run a single novel with `RunFirstChapterOnly = true`. No full loops unless asked.
 - Don't toggle `IsEnabled` on novels without asking; which novels are active is the user's call.
 - Don't add or tune site-protection bypasses (FlareSolverr, undetected-driver settings, CAPTCHA handling) unless asked.
-- Keep the existing throttling delays (5s before / 2s after each chapter) unless a change is approved.
+- Keep the throttling: after Next, `ChapterWait` polls until a different chapter has loaded (title + body fingerprint, stable for two reads, 30s timeout), then a random 1.5-3s politeness pause between chapters (user-approved 2026-12-06; was a fixed 5s + 2s). Don't shorten or remove the pause without asking.
 
 ## Code & config
 - `NovelCollection.cs` is user data: add/edit entries when asked, never delete or "clean up" existing ones (including commented-out URLs).

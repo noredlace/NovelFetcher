@@ -2,12 +2,7 @@
 
 ## Next up
 
-### Faster chapter waits
-The fixed waits (5s before reading, 2s after saving) add ~1 hour to a 500-chapter run. Less urgent now that runs only fetch new chapters.
-- The 5s wait also prevents duplicates: fenrirealm swaps chapter content in place, so right after clicking Next the old chapter is still on the page.
-- Replace it with a real wait: note the current chapter (URL / `data-chapter-id` / title), click Next, wait until it changes and `document.readyState` is `complete`.
-- Keep a short randomized politeness delay (e.g. 1.5–3s) between chapters; don't drop to zero (rate-limit / block risk).
-- User approved revisiting the delays (2026-11-15); confirm the final numbers before changing them.
+- Nothing queued.
 
 ## Later
 - Maybe move the other repeated configs into profiles too (lightnovelworld x3, wetriedtls/reaperscans x3, woopread/novelmx). Those sites may have changed since, so check them when one is next used.
@@ -18,11 +13,13 @@ The fixed waits (5s before reading, 2s after saving) add ~1 hour to a 500-chapte
 - Cover drawing uses System.Drawing (Windows-only). If the scraper ever runs on Unraid/Docker/Linux, it needs a cross-platform image library (new package; ask first).
 
 ## To check during upcoming runs
+- New chapter waits: tested live on jadescrolls only (single chapter, resume + Next). Not yet run on fenrirealm (content swapped in place, heavy hidden junk) or over a multi-chapter run, so the politeness pause between chapters hasn't run live yet.
 - Magic Academy's Genius Blinker (jadescrolls): chapters 1-3 scraped (Next works). Still to check: whether chapter numbers restart in each of the site's volumes, and that `LockedSelector` stops the run at the first paid chapter (not tested on a live locked chapter yet).
 - The "up to date" path (Next disabled or missing on the newest chapter) hasn't been hit on a live site yet.
 - The low-visible-text warning (`keptTextLength < 500`) hasn't been triggered yet.
 
 ## Done
+- 2026-12-06: Faster chapter waits. `ChapterWait` replaces the fixed 5s/2s sleeps: after Next it polls (250ms) until the title and a whole-body fingerprint both differ from the previous chapter and read the same twice in a row, then a random 1.5-3s pause before the next click. Outcomes: Ready / Unchanged (Next did nothing: up to date) / Missing (title or body never appeared: stop). A new chapter whose number doesn't go up now stops the run instead of being treated as the end (protects against per-volume numbering). Live test: resume at 3 + Next to 4 took 6s total including Chrome start.
 - 2026-12-06: Chapters are now valid XML. Chrome's innerHTML writes `&nbsp;` and unclosed `<br>`, which strict XML parsers reject (Edge on .xhtml, Kobo's .epub renderer, epubcheck). `Novel.CleanChapterHtml` (on save and on build) turns `&nbsp;` into `&#160;` and self-closes void elements, and the EPUB build warns about any chapter that still isn't valid XML. Simulated on all 1,554 saved chapters: 0 left invalid. Only the Genius Blinker EPUB was rebuilt; the others (and their Calibre copies) still have the old markup until they're rebuilt (`build <NovelIdentifier>`). User said re-uploading the old ones isn't needed.
 - 2026-12-06: Renamed `NovelSite` to `Novel` and `NovelSiteCollection` to `NovelCollection` (files too).
 - 2026-12-06: Site profiles. `SiteProfile.cs` holds shared XPaths/selectors per site (`Site.Fenrirealm`, `Site.JadeScrolls`); the 3 fenrirealm novels and Genius Blinker now just set `Site`. Tested with a Genius Blinker single-chapter run (chapter 3). Fenrirealm novels weren't re-run; their values were moved unchanged.

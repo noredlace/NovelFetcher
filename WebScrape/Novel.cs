@@ -222,15 +222,22 @@ namespace WebScrape
                 string combinedSelector = ExcludedSelectors.Length > 0 ? string.Join(", ", ExcludedSelectors) : ":not(*)";
 
                 int? previousNumber = null;
+                PageSnapshot? previousPage = null;
 
                 if (state.LastChapterNumber > 0)
                 {
                     // Resume: open the last saved chapter and make sure it really is that chapter before moving on.
                     Log($"Resuming after chapter {state.LastChapterNumber} ({state.LastChapterUrl}).");
                     driver.Navigate().GoToUrl(state.LastChapterUrl);
-                    Thread.Sleep(5000);
 
-                    var resumeTitle = NormalizeTitle(driver.FindElement(By.XPath(TitleXPath)).Text);
+                    var resume = WaitForChapter(js, previous: null);
+                    if (resume.Snapshot == null)
+                    {
+                        Log($"STOPPED: couldn't find the chapter title/text on {driver.Url} within {ChapterWait.DefaultTimeout.TotalSeconds:0}s.");
+                        return newChapterNumbers;
+                    }
+
+                    var resumeTitle = resume.Snapshot.Title;
                     var resumeNumber = NovelStore.ParseChapterNumber(resumeTitle);
                     if (resumeNumber != state.LastChapterNumber)
                     {
@@ -239,6 +246,7 @@ namespace WebScrape
                     }
 
                     previousNumber = state.LastChapterNumber;
+                    previousPage = resume.Snapshot;
                     if (!ClickNext(driver, js)) { Log("Up to date: no Next button after the last saved chapter."); return newChapterNumbers; }
                 }
                 else
@@ -249,19 +257,23 @@ namespace WebScrape
 
                 while (newChapterNumbers.Count < Loop)
                 {
-                    Thread.Sleep(5000);
-
-                    string title;
-                    try
+                    // Wait until the page shows a different chapter than the one we just saved (replaces a fixed 5s sleep).
+                    var wait = WaitForChapter(js, previousPage);
+                    if (wait.Outcome == WaitOutcome.Missing || wait.Snapshot == null)
                     {
-                        title = NormalizeTitle(driver.FindElement(By.XPath(TitleXPath)).Text);
+                        Log($"STOPPED: couldn't find the chapter title/text on {driver.Url} within {ChapterWait.DefaultTimeout.TotalSeconds:0}s.");
+                        break;
                     }
-                    catch (Exception ex)
+                    if (wait.Outcome == WaitOutcome.Unchanged)
                     {
-                        Log($"STOPPED: couldn't read the chapter title on {driver.Url}: {ex.Message}");
+                        // Next didn't load anything new (e.g. it's disabled on the newest chapter).
+                        Log(newChapterNumbers.Count == 0
+                            ? $"Up to date: Next didn't lead to a newer chapter than {previousNumber}."
+                            : $"Reached the newest available chapter ({previousNumber}).");
                         break;
                     }
 
+                    var title = wait.Snapshot.Title;
                     var number = NovelStore.ParseChapterNumber(title);
                     if (number == null)
                     {
@@ -271,18 +283,10 @@ namespace WebScrape
 
                     if (previousNumber != null && number <= previousNumber)
                     {
-                        // The page didn't move on (e.g. Next is disabled on the newest chapter, or the page is slow).
-                        // Give it one more chance before deciding there are no more chapters.
-                        Thread.Sleep(5000);
-                        title = NormalizeTitle(driver.FindElement(By.XPath(TitleXPath)).Text);
-                        number = NovelStore.ParseChapterNumber(title) ?? number;
-                        if (number <= previousNumber)
-                        {
-                            Log(newChapterNumbers.Count == 0
-                                ? $"Up to date: Next didn't lead to a newer chapter than {previousNumber}."
-                                : $"Reached the newest available chapter ({previousNumber}).");
-                            break;
-                        }
+                        // A new chapter loaded, but its number isn't higher (e.g. numbering restarts each volume).
+                        // Saving it would overwrite an earlier chapter, so stop and let a human look.
+                        Log($"STOPPED: the chapter after {previousNumber} is numbered {number} ('{title}', {driver.Url}). Numbering went backwards; nothing saved for it.");
+                        break;
                     }
 
                     if (previousNumber != null && number > previousNumber + 1)
@@ -325,14 +329,16 @@ namespace WebScrape
                     store.SaveState(state);
                     newChapterNumbers.Add(number.Value);
                     previousNumber = number;
-
-                    Thread.Sleep(2000);
+                    previousPage = wait.Snapshot;
 
                     // Stop before clicking Next on the last chapter, so we don't load a page we won't scrape
                     if (RunFirstChapterOnly || newChapterNumbers.Count >= Loop)
                     {
                         break;
                     }
+
+                    // Politeness pause between chapters (random 1.5-3s; user-approved 2026-12-06, was a fixed 5s + 2s).
+                    Thread.Sleep(ChapterWait.PolitenessDelay(Random.Shared));
 
                     if (!ClickNext(driver, js))
                     {
@@ -346,7 +352,32 @@ namespace WebScrape
         }
 
         /// <summary>Titles can span several lines (e.g. "Chapter 12" + chapter name); collapse them to one line.</summary>
-        private static string NormalizeTitle(string text) => Regex.Replace(text, @"\s+", " ").Trim();
+        public static string NormalizeTitle(string text) => Regex.Replace(text, @"\s+", " ").Trim();
+
+        /// <summary>Wait (up to ChapterWait.DefaultTimeout) for a chapter other than `previous` to finish loading.</summary>
+        private WaitResult WaitForChapter(IJavaScriptExecutor js, PageSnapshot? previous)
+        {
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            return ChapterWait.WaitForChapter(() => ReadSnapshot(js), previous,
+                ChapterWait.DefaultTimeout, ChapterWait.DefaultPollInterval, Thread.Sleep, () => stopwatch.Elapsed);
+        }
+
+        /// <summary>The page's current title + body fingerprint, or null if they aren't there (yet).</summary>
+        private PageSnapshot? ReadSnapshot(IJavaScriptExecutor js)
+        {
+            try
+            {
+                if (js.ExecuteScript(ChapterWait.SnapshotScript, TitleXPath, BodyXPath) is not IDictionary<string, object> page) { return null; }
+                return new PageSnapshot(
+                    NormalizeTitle(page["title"] as string ?? ""),
+                    Convert.ToInt32(page["bodyLength"]),
+                    Convert.ToInt32(page["bodyHash"]));
+            }
+            catch (WebDriverException)
+            {
+                return null; // e.g. the page is mid-navigation
+            }
+        }
 
         /// <summary>True when LockedSelector is set and matches something on the page.</summary>
         private bool IsLocked(IJavaScriptExecutor js)
