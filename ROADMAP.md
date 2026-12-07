@@ -60,7 +60,7 @@ Done 2026-12-07.
 [0007](docs/adr/0007-blazor-ui-and-project-split.md). Served by the app; PC and home network only, no login (remote
 access via VPN). Plain Bootstrap.
 
-- 3a, before any page: a run service in Core ([0009](docs/adr/0009-run-service.md)). One job (run, rebuild or
+- ~~3a, before any page: a run service in Core~~ done 2026-12-07 ([0009](docs/adr/0009-run-service.md)). One job (run, rebuild or
   upload) per novel at a time, Stop between chapters, a result for each run (up to date, stopped with the reason,
   failed), and a log file per run. The CLI moves onto it first.
 

@@ -22,7 +22,7 @@ that can be uploaded to my self-hosted Calibre server.
 dotnet run --project WebScrape.Web                                  # catch up every enabled novel
 dotnet run --project WebScrape.Web -- run <Novel>                   # catch up one novel, enabled or not
 dotnet run --project WebScrape.Web -- run <Novel> --max 10 --no-upload   # at most 10 new chapters, no Calibre
-dotnet run --project WebScrape.Web -- list                          # every novel: enabled, site, chapters, last run
+dotnet run --project WebScrape.Web -- list                          # every novel: enabled, site, chapters, last run, last result
 dotnet run --project WebScrape.Web -- build <Novel>                 # rebuild all EPUBs from saved chapters (no web requests)
 dotnet run --project WebScrape.Web -- upload <Novel> [--dry-run]    # retry Calibre uploads that failed
 dotnet run --project WebScrape.Web -- upload-file <path.epub> --dry-run   # upload one EPUB (drop --dry-run to do it)
@@ -89,7 +89,12 @@ Everything goes in `novels/` at the repo root (git-ignored):
 novels/<NovelIdentifier>/state.json        progress: last chapter, saved chapters, pending uploads
 novels/<NovelIdentifier>/chapters/         00001.xhtml, 00002.xhtml, ...
 novels/<NovelIdentifier>/epub/             the volumes
+novels/<NovelIdentifier>/last-run.json     how the last run/build/upload ended (shown by `list`)
+novels/<NovelIdentifier>/logs/             one log per run/build/upload, newest 20 kept
 ```
+
+Ctrl+C during a run stops it after the chapter in progress has been saved (the upload is skipped, and the volumes
+stay queued for next time). Press it again to quit at once.
 
 ## Tests
 
