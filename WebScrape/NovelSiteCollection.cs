@@ -217,7 +217,7 @@ namespace WebScrape
                 Author = "Jang Young Hun",
                 //URL = "https://fenrirealm.com/series/absolute-regression/800",
                 URL = "https://fenrirealm.com/series/absolute-regression/1",
-                IsEnabled = true,
+                IsEnabled = false,
                 RunFirstChapterOnly = false,
                 Loop = 992, // max NEW chapters per run; chapters 1-8 are already saved, so this stops at 1000
                 // Old XPaths (fenrirealm layout before Nov 2026):
@@ -272,6 +272,29 @@ namespace WebScrape
                         "script",                  // Hides all script tags
                         "#comments"                // Hides the comments section container
                     },
+                StartingChapterNumber = 1,
+                RunFirstChapterOnly = false,
+                UploadToCalibre = true
+            });
+            
+            this.NovelSites.Add(new NovelSite
+            {
+                NovelIdentifier = "30YearsSinceThePrologue",
+                NovelName = "30 Years Since the Prologue",
+                Author = "IPPO",
+                URL = "https://fenrirealm.com/series/30-years-since-the-prologue/1",
+                IsEnabled = false,
+                Loop = 170,
+                TitleXPath = "//div[contains(@class,'chapter-view')]//h2",
+                BodyXPath = "//div[starts-with(@id,'reader-area-')]",
+                NextButtonXPath = "//button[normalize-space()='Next Chapter']",
+                ExcludedSelectors = new string[]
+                {
+                    "div[aria-hidden='true']", // Hides aria-hidden divs
+                    ".ads-banner",             // Hides elements with class 'ads-banner'
+                    "script",                  // Hides all script tags
+                    "#comments"                // Hides the comments section container
+                },
                 StartingChapterNumber = 1,
                 RunFirstChapterOnly = false,
                 UploadToCalibre = true
