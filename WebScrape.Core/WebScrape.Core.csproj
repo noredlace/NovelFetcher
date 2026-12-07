@@ -19,6 +19,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--
+      Stock novel list and site profiles (in the repo), copied next to the program so they're found the same way locally
+      and in Docker. Only these two files: config/calibre.json holds the Calibre login and must never be copied.
+    -->
+    <None Include="..\config\novels.json" Link="config\novels.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\config\sites.json" Link="config\sites.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Cover fonts are embedded so covers look the same on Windows, Linux and Docker (which often has no fonts). -->
     <EmbeddedResource Include="Fonts\*.ttf" LogicalName="Fonts.%(Filename)%(Extension)" />
   </ItemGroup>

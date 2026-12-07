@@ -51,23 +51,25 @@ public class VolumeTests
 public class SiteProfileTests
 {
     [Fact]
-    public void EverySite_HasAProfileWithTheRequiredXPaths()
+    public void EveryStockSite_HasTheRequiredXPaths()
     {
-        foreach (var site in Enum.GetValues<Site>().Where(s => s != Site.None))
+        var sites = TestConfig.StockSites();
+        Assert.NotEmpty(sites.Stock);
+        foreach (var (site, profile) in sites.Stock)
         {
-            Assert.True(SiteProfiles.All.TryGetValue(site, out var profile), $"No profile for {site}");
-            Assert.False(string.IsNullOrWhiteSpace(profile!.TitleXPath), $"{site} TitleXPath");
+            Assert.False(string.IsNullOrWhiteSpace(profile.TitleXPath), $"{site} TitleXPath");
             Assert.False(string.IsNullOrWhiteSpace(profile.BodyXPath), $"{site} BodyXPath");
             Assert.False(string.IsNullOrWhiteSpace(profile.NextButtonXPath), $"{site} NextButtonXPath");
+            Assert.True(profile.Version >= 1, $"{site} Version");
         }
     }
 
     [Fact]
     public void Profile_FillsEmptySettings()
     {
-        var novel = new Novel { NovelIdentifier = "t", Site = Site.JadeScrolls };
-        novel.ApplySiteProfile();
-        var profile = SiteProfiles.All[Site.JadeScrolls];
+        var profile = TestConfig.StockSites().Effective("JadeScrolls");
+        var novel = new Novel { NovelIdentifier = "t", Site = "JadeScrolls" };
+        novel.ApplySiteProfile(profile);
         Assert.Equal(profile.TitleXPath, novel.TitleXPath);
         Assert.Equal(profile.BodyXPath, novel.BodyXPath);
         Assert.Equal(profile.NextButtonXPath, novel.NextButtonXPath);
@@ -77,32 +79,30 @@ public class SiteProfileTests
     [Fact]
     public void ValuesSetOnTheNovel_WinOverTheProfile()
     {
+        var profile = TestConfig.StockSites().Effective("Fenrirealm");
         var novel = new Novel
         {
             NovelIdentifier = "t",
-            Site = Site.Fenrirealm,
+            Site = "Fenrirealm",
             TitleXPath = "//h1",
             ExcludedSelectors = new[] { ".mine" },
         };
-        novel.ApplySiteProfile();
+        novel.ApplySiteProfile(profile);
         Assert.Equal("//h1", novel.TitleXPath);
         Assert.Equal(new[] { ".mine" }, novel.ExcludedSelectors);
-        Assert.Equal(SiteProfiles.All[Site.Fenrirealm].BodyXPath, novel.BodyXPath);
+        Assert.Equal(profile.BodyXPath, novel.BodyXPath);
     }
 
     [Fact]
-    public void SiteNone_ChangesNothing()
+    public void SiteNames_AreCaseInsensitive()
     {
-        var novel = new Novel { NovelIdentifier = "t" };
-        novel.ApplySiteProfile();
-        Assert.Equal("", novel.TitleXPath);
-        Assert.Empty(novel.ExcludedSelectors);
+        Assert.True(TestConfig.StockSites().HasSite("fenrirealm"));
     }
 }
 
-public class NovelCollectionTests
+public class NovelListTests
 {
-    private static readonly List<Novel> Novels = new NovelCollection().Novels;
+    private static readonly List<Novel> Novels = TestConfig.StockNovels();
 
     [Fact]
     public void NovelIdentifiers_AreUnique()

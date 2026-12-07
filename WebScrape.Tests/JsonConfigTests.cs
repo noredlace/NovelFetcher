@@ -1,0 +1,223 @@
+using Newtonsoft.Json.Linq;
+using WebScrape;
+using WebScrape.Tests.Legacy;
+
+namespace WebScrape.Tests;
+
+/// <summary>
+/// Phase 1d: the novel list and site profiles moved from C# (NovelCollection.cs, SiteProfile.cs) to config/novels.json
+/// and config/sites.json. These prove nothing was lost, field by field, against frozen copies of the old C#.
+/// </summary>
+public class MigrationTests
+{
+    /// <summary>All settable properties as JSON, minus the ones that didn't exist in the C# version.</summary>
+    private static JObject Fields(object value, params string[] skip)
+    {
+        var obj = JObject.FromObject(value);
+        foreach (var name in skip) { obj.Remove(name); }
+        return obj;
+    }
+
+    [Fact]
+    public void StockNovels_MatchTheOldCSharpList_FieldByField()
+    {
+        var json = TestConfig.StockNovelsRaw();
+        var legacy = new LegacyNovelCollection().Novels;
+
+        Assert.Equal(legacy.Count, json.Count);
+        for (var i = 0; i < legacy.Count; i++)
+        {
+            var expected = Fields(legacy[i], nameof(Novel.Notes));
+            var actual = Fields(json[i], nameof(Novel.Notes));
+            Assert.True(JToken.DeepEquals(expected, actual),
+                $"Novel #{i} '{legacy[i].NovelIdentifier}' differs.\nC#:   {expected}\nJSON: {actual}");
+        }
+    }
+
+    [Fact]
+    public void StockSites_MatchTheOldCSharpProfiles()
+    {
+        var stock = TestConfig.StockSites().Stock;
+        Assert.Equal(LegacySiteProfiles.All.Keys.OrderBy(k => k), stock.Keys.OrderBy(k => k));
+        foreach (var (site, legacy) in LegacySiteProfiles.All)
+        {
+            var expected = Fields(legacy, nameof(SiteProfile.Version), nameof(SiteProfile.Notes));
+            var actual = Fields(stock[site], nameof(SiteProfile.Version), nameof(SiteProfile.Notes));
+            Assert.True(JToken.DeepEquals(expected, actual), $"Site '{site}' differs.\nC#:   {expected}\nJSON: {actual}");
+        }
+    }
+
+    [Fact]
+    public void WhatTheAppRuns_IsUnchanged()
+    {
+        // Old: C# novels with C# profiles applied. New: JSON novels with JSON profiles applied (no local files).
+        var legacy = new LegacyNovelCollection().Novels;
+        foreach (var novel in legacy.Where(n => n.Site.Length > 0)) { novel.ApplySiteProfile(LegacySiteProfiles.All[novel.Site]); }
+        var current = TestConfig.StockNovels();
+
+        Assert.Equal(legacy.Count, current.Count);
+        for (var i = 0; i < legacy.Count; i++)
+        {
+            Assert.True(JToken.DeepEquals(Fields(legacy[i], nameof(Novel.Notes)), Fields(current[i], nameof(Novel.Notes))),
+                $"Novel #{i} '{legacy[i].NovelIdentifier}' runs differently after the move.");
+        }
+    }
+
+    [Fact]
+    public void CommentsFromTheOldList_SurvivedAsNotes()
+    {
+        var byId = TestConfig.StockNovelsRaw().ToDictionary(n => n.NovelIdentifier);
+        Assert.Contains(byId["AbsoluteRegression"].Notes, n => n.Contains("/absolute-regression/800"));
+        Assert.Contains(byId["LightningIsTheOnlyWay"].Notes, n => n.Contains("chapter-1-30041322"));
+        Assert.Contains(byId["MagicAcademysGeniusBlinker"].Notes, n => n.Contains("tab=2&sort=desc"));
+        Assert.Contains(TestConfig.StockSites().Stock["Fenrirealm"].Notes, n => n.Contains("div[6]/button[2]"));
+    }
+}
+
+/// <summary>Per-site Default/Custom overrides (ADR 0003).</summary>
+public class SiteOverrideTests
+{
+    private static SiteProfileSet With(SiteOverride o, int stockVersion = 3) => new(
+        new Dictionary<string, SiteProfile>
+        {
+            ["Fenrirealm"] = new() { Version = stockVersion, TitleXPath = "//h2", BodyXPath = "//main", NextButtonXPath = "//button", NotReadySelector = ".spin" },
+        },
+        new Dictionary<string, SiteOverride> { ["Fenrirealm"] = o });
+
+    [Fact]
+    public void Custom_ReplacesOnlyTheFieldsItSets()
+    {
+        var sites = With(new SiteOverride { Mode = OverrideMode.Custom, BasedOnVersion = 3, NextButtonXPath = "//a[@rel='next']" });
+        var p = sites.Effective("Fenrirealm");
+        Assert.Equal("//a[@rel='next']", p.NextButtonXPath);
+        Assert.Equal("//h2", p.TitleXPath);      // still the stock value
+        Assert.Equal(".spin", p.NotReadySelector);
+    }
+
+    [Fact]
+    public void Default_IgnoresTheStoredOverride_ButKeepsIt()
+    {
+        var o = new SiteOverride { Mode = OverrideMode.Default, BasedOnVersion = 3, NextButtonXPath = "//a[@rel='next']" };
+        var sites = With(o);
+        Assert.Equal("//button", sites.Effective("Fenrirealm").NextButtonXPath);
+        Assert.Equal("//a[@rel='next']", sites.Overrides["Fenrirealm"].NextButtonXPath); // switch back to Custom any time
+    }
+
+    [Fact]
+    public void Custom_MadeAgainstAnOlderStockVersion_IsFlagged()
+    {
+        var warnings = With(new SiteOverride { Mode = OverrideMode.Custom, BasedOnVersion = 2, TitleXPath = "//h1" }).Warnings().ToList();
+        Assert.Single(warnings);
+        Assert.Contains("Try switching Fenrirealm to Default", warnings[0]);
+    }
+
+    [Fact]
+    public void CurrentOrDefaultOverrides_AreNotFlagged()
+    {
+        Assert.Empty(With(new SiteOverride { Mode = OverrideMode.Custom, BasedOnVersion = 3, TitleXPath = "//h1" }).Warnings());
+        Assert.Empty(With(new SiteOverride { Mode = OverrideMode.Default, BasedOnVersion = 1 }).Warnings());
+    }
+
+    [Fact]
+    public void OverrideForAnUnknownSite_IsFlaggedAndIgnored()
+    {
+        var sites = new SiteProfileSet(
+            new Dictionary<string, SiteProfile> { ["Fenrirealm"] = new() },
+            new Dictionary<string, SiteOverride> { ["Fenrealm"] = new() { TitleXPath = "//h1" } }); // typo
+        Assert.Contains(sites.Warnings(), w => w.Contains("'Fenrealm'"));
+    }
+
+    [Fact]
+    public void UnknownSite_IsAClearError()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => TestConfig.StockSites().Effective("NoSuchSite"));
+        Assert.Contains("Fenrirealm", ex.Message); // lists the known ones
+    }
+}
+
+/// <summary>Reading the files: stock + local novels.json, site-overrides.json, typo protection.</summary>
+public class ConfigFileTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "webscrape-tests-" + Guid.NewGuid().ToString("N"));
+
+    public ConfigFileTests() => Directory.CreateDirectory(_dir);
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private string Write(string name, string json)
+    {
+        var path = Path.Combine(_dir, name);
+        File.WriteAllText(path, json);
+        return path;
+    }
+
+    [Fact]
+    public void LocalNovels_ReplaceStockByIdentifier_AndAddNewOnes()
+    {
+        var stock = Write("stock.json", """[ { "NovelIdentifier": "A", "Loop": 1 }, { "NovelIdentifier": "B", "Loop": 2 } ]""");
+        var local = Write("local.json", """[ { "NovelIdentifier": "B", "Loop": 20, "IsEnabled": true }, { "NovelIdentifier": "C", "Loop": 3 } ]""");
+
+        var novels = NovelCatalog.LoadRaw(stock, local);
+
+        Assert.Equal(new[] { "A", "B", "C" }, novels.Select(n => n.NovelIdentifier));
+        Assert.Equal(20, novels[1].Loop);   // the local B replaced the stock one
+        Assert.True(novels[1].IsEnabled);
+    }
+
+    [Fact]
+    public void NoLocalFile_MeansJustTheStockList()
+    {
+        var stock = Write("stock.json", """[ { "NovelIdentifier": "A" } ]""");
+        Assert.Single(NovelCatalog.LoadRaw(stock, Path.Combine(_dir, "missing.json")));
+    }
+
+    [Fact]
+    public void DuplicateIdentifiers_AreAnError()
+    {
+        var stock = Write("stock.json", """[ { "NovelIdentifier": "A" }, { "NovelIdentifier": "a" } ]""");
+        Assert.Throws<InvalidOperationException>(() => NovelCatalog.LoadRaw(stock, null));
+    }
+
+    [Fact]
+    public void ATypoInAFieldName_IsAnError_NotSilentlyIgnored()
+    {
+        var stock = Write("stock.json", """[ { "NovelIdentifier": "A", "IsEnabeld": true } ]""");
+        var ex = Assert.Throws<InvalidOperationException>(() => NovelCatalog.LoadRaw(stock, null));
+        Assert.Contains("IsEnabeld", ex.Message);
+    }
+
+    [Fact]
+    public void NovelOnAnUnknownSite_IsAClearError()
+    {
+        var stock = Write("stock.json", """[ { "NovelIdentifier": "A", "Site": "Nope" } ]""");
+        var ex = Assert.Throws<InvalidOperationException>(() => NovelCatalog.LoadFrom(stock, null, TestConfig.StockSites()));
+        Assert.Contains("'Nope'", ex.Message);
+    }
+
+    [Fact]
+    public void SiteOverridesFile_IsReadAndApplied()
+    {
+        var overrides = Write("site-overrides.json", """
+            { "Fenrirealm": { "Mode": "Custom", "BasedOnVersion": 1, "NextButtonXPath": "//a[@rel='next']" } }
+            """);
+        var sites = SiteProfileSet.LoadFrom(TestConfig.StockSitesPath, overrides);
+        var stock = TestConfig.StockSites().Stock["Fenrirealm"];
+
+        var effective = sites.Effective("Fenrirealm");
+        Assert.Equal("//a[@rel='next']", effective.NextButtonXPath);
+        Assert.Equal(stock.TitleXPath, effective.TitleXPath);
+    }
+
+    [Fact]
+    public void Load_LogsOverrideWarnings()
+    {
+        var stock = Write("stock.json", "[]");
+        var sites = new SiteProfileSet(
+            new Dictionary<string, SiteProfile> { ["S"] = new() { Version = 2 } },
+            new Dictionary<string, SiteOverride> { ["S"] = new() { Mode = OverrideMode.Custom, BasedOnVersion = 1 } });
+        var log = new CollectingScrapeLog();
+
+        NovelCatalog.LoadFrom(stock, null, sites, log);
+
+        Assert.Contains(log.Lines, l => l.Level == LogLevel.Warning && l.Message.Contains("Try switching S to Default"));
+    }
+}

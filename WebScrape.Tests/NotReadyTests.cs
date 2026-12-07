@@ -19,7 +19,7 @@ public class NotReadyTests
     [Fact]
     public void Fenrirealm_HasANotReadySelector_ThatMatchesTheCapturedSpinner()
     {
-        var selector = SiteProfiles.All[Site.Fenrirealm].NotReadySelector;
+        var selector = TestConfig.StockSites().Stock["Fenrirealm"].NotReadySelector;
         Assert.False(string.IsNullOrWhiteSpace(selector));
 
         // The selector is a single class (".name"); check an element in the captured markup has that class.
@@ -33,12 +33,13 @@ public class NotReadyTests
     [Fact]
     public void Profile_FillsNotReadySelector_AndTheNovelCanOverrideIt()
     {
-        var fromProfile = new Novel { NovelIdentifier = "t", Site = Site.Fenrirealm };
-        fromProfile.ApplySiteProfile();
-        Assert.Equal(SiteProfiles.All[Site.Fenrirealm].NotReadySelector, fromProfile.NotReadySelector);
+        var profile = TestConfig.StockSites().Effective("Fenrirealm");
+        var fromProfile = new Novel { NovelIdentifier = "t", Site = "Fenrirealm" };
+        fromProfile.ApplySiteProfile(profile);
+        Assert.Equal(profile.NotReadySelector, fromProfile.NotReadySelector);
 
-        var overridden = new Novel { NovelIdentifier = "t", Site = Site.Fenrirealm, NotReadySelector = ".my-spinner" };
-        overridden.ApplySiteProfile();
+        var overridden = new Novel { NovelIdentifier = "t", Site = "Fenrirealm", NotReadySelector = ".my-spinner" };
+        overridden.ApplySiteProfile(profile);
         Assert.Equal(".my-spinner", overridden.NotReadySelector);
     }
 
@@ -46,7 +47,7 @@ public class NotReadyTests
     public void JadeScrolls_HasNoNotReadySelector()
     {
         // Nothing seen there yet; an empty selector means the check is skipped.
-        Assert.Equal("", SiteProfiles.All[Site.JadeScrolls].NotReadySelector);
+        Assert.Equal("", TestConfig.StockSites().Stock["JadeScrolls"].NotReadySelector);
     }
 
     [Fact]
@@ -77,6 +78,6 @@ public class NotReadyTests
     public void EveryConfiguredNovel_StillUsesTheDefaultMinimum()
     {
         // Nobody has opted out yet; if one does, it should be a deliberate per-novel change.
-        Assert.All(new NovelCollection().Novels, n => Assert.Equal(500, n.MinChapterTextLength));
+        Assert.All(TestConfig.StockNovels(), n => Assert.Equal(500, n.MinChapterTextLength));
     }
 }

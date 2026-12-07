@@ -28,16 +28,15 @@ S1 passed on 2026-12-06 (Chrome on Xvfb, both sites; details and follow-ups in A
 
 ## Phase 1: configs out of code, layered site profiles
 
-Today novels and site profiles are C# (`NovelCollection.cs`, `SiteProfile.cs`), so every change needs a rebuild and a
+Novels and site profiles were C# (`NovelCollection.cs`, `SiteProfile.cs`), so every change needed a rebuild and a
 commit. Design in [0003](docs/adr/0003-site-profiles-with-overrides.md).
 
 - ~~Split the solution into `WebScrape.Core`, `WebScrape.Web` and `WebScrape.Tests`~~ done 2026-12-07 (1a) ([0007](docs/adr/0007-blazor-ui-and-project-split.md)).
-- Default site profiles ship with the app and have a version.
-- Site overrides (user data): only the fields that differ, with a Default/Custom switch per site that keeps the
-  override when switched off. Flag overrides made against an older default.
-- No automatic fallback from Custom to Default.
-- Novel list moves to `novels.json`. The migration keeps every existing entry, including disabled ones and the
-  commented-out URLs (as a `Notes` field), with a test that checks nothing was lost. Own PR.
+- ~~Site profiles and the novel list move to JSON~~ done 2026-12-07 (1d): stock `config/sites.json` (versioned) and
+  `config/novels.json` in the repo; optional `novels/site-overrides.json` (Default/Custom, stale warning) and
+  `novels/novels.json` (local additions/replacements) in the data folder. Every entry migrated, comments kept as
+  `Notes`; migration tests compare against frozen copies of the old C#. Moving the stock novel list itself to the
+  data folder later is just moving entries between the two files.
 - ~~Scraper reports progress through a logger instead of writing to the console, so the UI can show it~~ done
   2026-12-07 (1b): `IScrapeLog` in Core, no logging package needed.
 - Move the Calibre upload from the PowerShell script into `WebScrape.Core` (C#, still calling `calibredb`), with tests

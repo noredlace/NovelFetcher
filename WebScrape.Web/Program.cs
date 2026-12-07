@@ -12,11 +12,12 @@ using WebScrape;
 // All scraper/EPUB/upload progress goes through this; the program's own messages (usage, errors) stay plain console.
 var log = new ConsoleScrapeLog();
 
-NovelCollection novelCollection = new NovelCollection();
+// Novels: config/novels.json (stock, in the repo) plus novels/novels.json (local, optional), with site profiles applied.
+var novels = NovelCatalog.Load(log);
 
 Novel FindNovel(string identifier) =>
-    novelCollection.Novels.FirstOrDefault(n => n.NovelIdentifier == identifier)
-    ?? throw new ArgumentException($"No novel with NovelIdentifier '{identifier}' in NovelCollection.");
+    novels.FirstOrDefault(n => n.NovelIdentifier == identifier)
+    ?? throw new ArgumentException($"No novel with NovelIdentifier '{identifier}' in {NovelCatalog.FileName}.");
 
 if (args.Length >= 2 && args[0] == "build")
 {
@@ -63,7 +64,7 @@ var driverExecutablePath = await new ChromeDriverInstaller().Auto();
 
 List<Thread> threads = new List<Thread>();
 
-foreach (var novel in novelCollection.Novels)
+foreach (var novel in novels)
 {
     if (!novel.IsEnabled)
     { continue; }
