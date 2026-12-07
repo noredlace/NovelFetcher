@@ -1,81 +1,209 @@
-using System.Diagnostics;
+using System.IO.Compression;
+using System.Net;
+using System.Text.RegularExpressions;
+using Newtonsoft.Json.Linq;
 
 namespace WebScrape
 {
+    /// <summary>Title, author and Calibre series read from an EPUB's .opf metadata.</summary>
+    public sealed record EpubMetadata(string Title, string Author, string Series, string SeriesIndex)
+    {
+        public static EpubMetadata Read(string epubPath)
+        {
+            string opf;
+            using (var zip = ZipFile.OpenRead(epubPath))
+            {
+                var entry = zip.Entries.FirstOrDefault(e => e.FullName.EndsWith(".opf", StringComparison.OrdinalIgnoreCase))
+                    ?? throw new InvalidDataException("Not a valid EPUB: no .opf metadata file inside.");
+                using var reader = new StreamReader(entry.Open());
+                opf = reader.ReadToEnd();
+            }
+            return Parse(opf);
+        }
+
+        public static EpubMetadata Parse(string opf)
+        {
+            string? Match(string pattern)
+            {
+                var m = Regex.Match(opf, pattern);
+                return m.Success ? WebUtility.HtmlDecode(m.Groups[1].Value.Trim()) : null;
+            }
+
+            var title = Match(@"<dc:title[^>]*>([^<]+)</dc:title>")
+                ?? throw new InvalidDataException("Could not read the book title from the EPUB metadata.");
+            return new EpubMetadata(
+                title,
+                Match(@"<dc:creator[^>]*>([^<]+)</dc:creator>") ?? "Unknown",
+                Match(@"<meta\s+name=""calibre:series""\s+content=""([^""]*)""") ?? "",
+                Match(@"<meta\s+name=""calibre:series_index""\s+content=""([^""]*)""") ?? "");
+        }
+    }
+
+    public sealed record CalibreBook(int Id, string Title, string Authors);
+
+    /// <summary>Upload options. Author overrides the EPUB's; AllowDuplicate only when the user explicitly asks.</summary>
+    public sealed record UploadOptions(bool DryRun = false, string? Author = null, bool AllowDuplicate = false);
+
+    /// <summary>What an upload would do: replace the book(s) with the same title + author, or add a new one.</summary>
+    public sealed record UploadPlan(EpubMetadata Book, string Author, IReadOnlyList<int> ReplaceIds, IReadOnlyList<CalibreBook> Duplicates)
+    {
+        public bool IsReplace => ReplaceIds.Count > 0;
+    }
+
     /// <summary>
-    /// Uploads EPUBs to Calibre by running scripts/calibre-upload.ps1, the project's only approved way to write
-    /// to Calibre. The script reads the server and login from config/calibre.json, adds or replaces the book,
-    /// and refuses uploads that would create a duplicate.
+    /// Uploads EPUBs to the Calibre server with calibredb: the project's only way to write to Calibre. Adds a new book,
+    /// or replaces the EPUB of the book with the same title and author. Refuses uploads that would create a duplicate
+    /// (same title, different author), unless AllowDuplicate. Never deletes books or edits metadata.
     /// </summary>
     public static class CalibreUploader
     {
-        private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(10);
-
-        public static string ScriptPath => Path.Combine(NovelStore.FindRepoRoot(), "scripts", "calibre-upload.ps1");
-
-        /// <summary>Upload one EPUB; true if the script succeeded. Script output is passed to log line by line.</summary>
-        public static bool Upload(string epubPath, Action<string> log)
+        /// <summary>Calibre's automerge only replaces a book whose title AND author match; same title + other author = duplicate.</summary>
+        public static UploadPlan Plan(EpubMetadata book, string? authorOverride, IEnumerable<CalibreBook> library)
         {
-            var psi = new ProcessStartInfo("pwsh")
-            {
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-            };
-            foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-File", ScriptPath, "-Path", epubPath })
-            {
-                psi.ArgumentList.Add(arg);
-            }
+            var author = string.IsNullOrEmpty(authorOverride) ? book.Author : authorOverride;
+            var sameTitle = library.Where(b => b.Title == book.Title).ToList();
+            return new UploadPlan(
+                book,
+                author,
+                sameTitle.Where(b => b.Authors == author).Select(b => b.Id).ToList(),
+                sameTitle.Where(b => b.Authors != author).ToList());
+        }
 
+        /// <summary>Parse `calibredb list --fields title,authors --for-machine`.</summary>
+        public static List<CalibreBook> ParseLibrary(string json) =>
+            JArray.Parse(json).Select(b => new CalibreBook(
+                (int?)b["id"] ?? 0,
+                (string?)b["title"] ?? "",
+                (string?)b["authors"] ?? "")).ToList();
+
+        /// <summary>Upload one EPUB with this machine's settings. True if uploaded (or the dry run worked).</summary>
+        public static bool Upload(string epubPath, UploadOptions options, Action<string> log)
+        {
+            var settings = CalibreSettings.Load();
+            if (settings.Problem() is string problem) { log(problem); return false; }
+            return Upload(epubPath, options, log, settings, new ProcessCalibredb(settings));
+        }
+
+        public static bool Upload(string epubPath, UploadOptions options, Action<string> log, CalibreSettings settings, ICalibredb calibredb)
+        {
             try
             {
-                using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start pwsh.");
-                // Read both streams concurrently so a full buffer on one can't block the script.
-                var stdout = process.StandardOutput.ReadToEndAsync();
-                var stderr = process.StandardError.ReadToEndAsync();
-                if (!process.WaitForExit(Timeout))
-                {
-                    process.Kill(entireProcessTree: true);
-                    log($"Upload timed out after {Timeout.TotalMinutes} minutes.");
-                    return false;
-                }
-
-                foreach (var line in (stdout.Result + "\n" + stderr.Result).Split('\n'))
-                {
-                    var trimmed = line.TrimEnd('\r');
-                    if (!string.IsNullOrWhiteSpace(trimmed)) { log("  " + trimmed); }
-                }
-                return process.ExitCode == 0;
+                return UploadOrThrow(epubPath, options, log, settings, calibredb);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException
+                                          or System.ComponentModel.Win32Exception or Newtonsoft.Json.JsonException)
             {
-                log($"Upload could not run: {ex.Message} (needs PowerShell 7 'pwsh' on PATH).");
+                log($"Upload failed: {ex.Message}");
                 return false;
             }
         }
 
+        private static bool UploadOrThrow(string epubPath, UploadOptions options, Action<string> log, CalibreSettings settings, ICalibredb calibredb)
+        {
+            var file = new FileInfo(epubPath);
+            if (!file.Exists) { log($"No such file: {epubPath}"); return false; }
+            if (!file.Extension.Equals(".epub", StringComparison.OrdinalIgnoreCase))
+            {
+                log($"Only .epub files can be uploaded (got '{file.Extension}').");
+                return false;
+            }
+
+            var book = EpubMetadata.Read(file.FullName);
+
+            // Read-only check of what's there. All titles are fetched and compared here instead of a calibredb search
+            // query, because titles have parentheses/quotes that get mangled in a query.
+            var list = calibredb.Run(CalibredbCommands.ListTitles());
+            if (list.ExitCode != 0)
+            {
+                log($"Could not read the library to check for an existing copy: {FirstLines(list.Error + list.Output)}");
+                return false;
+            }
+            var plan = Plan(book, options.Author, ParseLibrary(list.Output));
+
+            log($"File:     {file.FullName} ({file.Length / 1024.0 / 1024.0:0.##} MB)");
+            log($"Title:    {book.Title}");
+            log($"Author:   {plan.Author}{(plan.Author == "Unknown" ? "  (consider passing --author)" : "")}");
+            if (book.Series.Length > 0) { log($"Series:   {book.Series} #{book.SeriesIndex}"); }
+            log($"Target:   {settings.LibraryUrl}");
+            log($"Login:    {settings.LoginDescription}");
+            log(plan.IsReplace
+                ? $"Existing: book id(s) {string.Join(", ", plan.ReplaceIds)} with this title and author -> its EPUB will be REPLACED"
+                : "Existing: none with this title and author -> a NEW book will be added");
+            foreach (var b in plan.Duplicates)
+            {
+                log($"WARNING:  book id {b.Id} has the same title but author '{b.Authors}' -> uploading will create a DUPLICATE. " +
+                    $"Fix that book's author in Calibre first, or pass --author \"{b.Authors}\".");
+            }
+
+            if (options.DryRun) { log("Dry run: nothing uploaded."); return true; }
+
+            if (plan.Duplicates.Count > 0 && !options.AllowDuplicate)
+            {
+                log($"Refusing to upload: it would create a duplicate of book id(s) {string.Join(", ", plan.Duplicates.Select(b => b.Id))}. " +
+                    "Fix the author in Calibre, pass --author, or pass --allow-duplicate.");
+                return false;
+            }
+
+            // Upload a copy with a neutral file name, so Calibre has nothing to guess from the name
+            // ("... (1 - 500).epub" once became author "500)").
+            var uploadDir = Path.Combine(Path.GetTempPath(), "calibre-upload-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(uploadDir);
+            CalibredbResult add;
+            try
+            {
+                var uploadFile = Path.Combine(uploadDir, "book.epub");
+                File.Copy(file.FullName, uploadFile);
+                add = calibredb.Run(CalibredbCommands.AddOrReplace(uploadFile, book.Title, plan.Author, book.Series, book.SeriesIndex));
+            }
+            finally
+            {
+                try { Directory.Delete(uploadDir, recursive: true); } catch (IOException) { }
+            }
+
+            foreach (var line in Lines(add.Output + "\n" + add.Error)) { log("  " + line); }
+            if (add.ExitCode != 0)
+            {
+                log($"calibredb add failed (exit {add.ExitCode}). If the server refused the change, it likely needs a login with write permission.");
+                return false;
+            }
+            log("Upload finished.");
+            return true;
+        }
+
         /// <summary>
-        /// Upload every volume waiting in state.PendingUploads. Successful ones are removed from the list
-        /// (saved after each), failed ones stay and are retried on the next run.
+        /// Upload every volume waiting in state.PendingUploads with this machine's settings. Successful ones are removed
+        /// from the list (saved after each); failed ones stay and are retried on the next run. A dry run changes nothing.
         /// </summary>
-        public static void UploadPending(NovelStore store, NovelState state, Action<string> log)
+        public static void UploadPending(NovelStore store, NovelState state, Action<string> log, bool dryRun = false)
         {
             if (state.PendingUploads.Count == 0) { return; }
+            var settings = CalibreSettings.Load();
+            if (settings.Problem() is string problem)
+            {
+                log($"{problem} Uploads stay queued.");
+                return;
+            }
+            UploadPending(store, state, log, dryRun, settings, new ProcessCalibredb(settings));
+        }
 
+        public static void UploadPending(NovelStore store, NovelState state, Action<string> log, bool dryRun, CalibreSettings settings, ICalibredb calibredb)
+        {
             foreach (var fileName in state.PendingUploads.ToList())
             {
                 var path = Path.Combine(store.EpubDirectory, fileName);
                 if (!File.Exists(path))
                 {
+                    if (dryRun) { log($"Pending upload {fileName} no longer exists; a real upload would drop it from the list."); continue; }
                     log($"Pending upload {fileName} no longer exists; dropping it from the list.");
                     state.PendingUploads.Remove(fileName);
                     store.SaveState(state);
                     continue;
                 }
 
-                log($"Uploading {fileName} to Calibre...");
-                if (Upload(path, log))
+                log($"{(dryRun ? "Checking" : "Uploading")} {fileName} {(dryRun ? "against" : "to")} Calibre...");
+                var ok = Upload(path, new UploadOptions(DryRun: dryRun), log, settings, calibredb);
+                if (dryRun) { continue; }
+                if (ok)
                 {
                     state.PendingUploads.Remove(fileName);
                     store.SaveState(state);
@@ -87,5 +215,10 @@ namespace WebScrape
                 }
             }
         }
+
+        private static IEnumerable<string> Lines(string text) =>
+            text.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => !string.IsNullOrWhiteSpace(l));
+
+        private static string FirstLines(string text) => string.Join(" ", Lines(text).Take(5));
     }
 }

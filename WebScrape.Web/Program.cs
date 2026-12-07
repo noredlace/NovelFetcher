@@ -53,8 +53,14 @@ switch (command)
         var store = new NovelStore(novel.NovelIdentifier);
         var state = store.LoadState();
         if (state == null || state.PendingUploads.Count == 0) { Console.WriteLine($"Nothing queued for upload for {novel.NovelIdentifier}."); return 0; }
-        CalibreUploader.UploadPending(store, state, log.For(novel.NovelIdentifier));
-        return state.PendingUploads.Count == 0 ? 0 : 1;
+        CalibreUploader.UploadPending(store, state, log.For(novel.NovelIdentifier), upload.DryRun);
+        return upload.DryRun || state.PendingUploads.Count == 0 ? 0 : 1;
+    }
+
+    case UploadFileCommand uploadFile:
+    {
+        var options = new UploadOptions(uploadFile.DryRun, uploadFile.Author, uploadFile.AllowDuplicate);
+        return CalibreUploader.Upload(uploadFile.Path, options, log.For("Calibre")) ? 0 : 1;
     }
 
     case ImportCommand import:

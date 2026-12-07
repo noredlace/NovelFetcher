@@ -28,7 +28,7 @@ namespace WebScrape
         public string CSS { get; set; } = "";
         public string[] ExcludedSelectors { get; set; } = Array.Empty<string>();
         public int StartingChapterNumber { get; set; } = 1;
-        /// <summary>After a run, upload the volumes that got new chapters to Calibre (via scripts/calibre-upload.ps1).</summary>
+        /// <summary>After a run, upload the volumes that got new chapters to Calibre (CalibreUploader: add or replace).</summary>
         public bool UploadToCalibre { get; set; } = false;
         /// <summary>Book blurb; goes above the "how full is this volume" line in each EPUB's description.</summary>
         public string Summary { get; set; } = "";
