@@ -20,23 +20,23 @@ namespace WebScrape
         public static (int First, int Last) RangeOf(int bucket) => (bucket * BucketSize + 1, (bucket + 1) * BucketSize);
 
         /// <summary>Rebuild the given buckets; returns the paths of the EPUBs written.</summary>
-        public static List<string> BuildBuckets(Novel novel, NovelStore store, NovelState state, IEnumerable<int> buckets)
+        public static List<string> BuildBuckets(Novel novel, NovelStore store, NovelState state, IEnumerable<int> buckets, IScrapeLog log)
         {
             var written = new List<string>();
             foreach (var bucket in buckets.Distinct().OrderBy(b => b))
             {
-                var path = BuildBucket(novel, store, state, bucket);
+                var path = BuildBucket(novel, store, state, bucket, log);
                 if (path != null) { written.Add(path); }
             }
             return written;
         }
 
-        public static List<string> BuildAllBuckets(Novel novel, NovelStore store, NovelState state)
+        public static List<string> BuildAllBuckets(Novel novel, NovelStore store, NovelState state, IScrapeLog log)
         {
-            return BuildBuckets(novel, store, state, state.Chapters.Select(c => BucketOf(c.Number)));
+            return BuildBuckets(novel, store, state, state.Chapters.Select(c => BucketOf(c.Number)), log);
         }
 
-        private static string? BuildBucket(Novel novel, NovelStore store, NovelState state, int bucket)
+        private static string? BuildBucket(Novel novel, NovelStore store, NovelState state, int bucket, IScrapeLog log)
         {
             var (first, last) = RangeOf(bucket);
             var chapters = state.Chapters.Where(c => c.Number >= first && c.Number <= last).OrderBy(c => c.Number).ToList();
@@ -58,7 +58,7 @@ namespace WebScrape
             foreach (var chapter in chapters)
             {
                 var body = store.LoadChapterBody(chapter);
-                WarnIfNotXml(novel, chapter, body);
+                WarnIfNotXml(novel, chapter, body, log);
                 epub.AddSection(chapter.Title, body, hasCss ? "style.css" : null);
             }
 
@@ -86,7 +86,7 @@ namespace WebScrape
             File.WriteAllBytes(tempPath, buffer.ToArray());
             File.Move(tempPath, path, overwrite: true);
 
-            Console.WriteLine($"[{novel.NovelIdentifier}] Built {fileName}: {chapters.Count} chapter(s), {fullness}");
+            log.Info(novel.NovelIdentifier, $"Built {fileName}: {chapters.Count} chapter(s), {fullness}");
             return path;
         }
 
@@ -94,7 +94,7 @@ namespace WebScrape
         /// EPUB chapters are XHTML, which strict readers (Kobo's .epub renderer, epubcheck) parse as XML.
         /// Novel.CleanChapterHtml fixes the HTML-isms we know about; this flags anything else so it gets noticed.
         /// </summary>
-        private static void WarnIfNotXml(Novel novel, ChapterRecord chapter, string body)
+        private static void WarnIfNotXml(Novel novel, ChapterRecord chapter, string body, IScrapeLog log)
         {
             try
             {
@@ -102,7 +102,7 @@ namespace WebScrape
             }
             catch (System.Xml.XmlException ex)
             {
-                Console.WriteLine($"[{novel.NovelIdentifier}] WARNING: chapter {chapter.Number} ({chapter.File}) isn't valid XML, strict e-readers may fail on it: {ex.Message}");
+                log.Warn(novel.NovelIdentifier, $"chapter {chapter.Number} ({chapter.File}) isn't valid XML, strict e-readers may fail on it: {ex.Message}");
             }
         }
 

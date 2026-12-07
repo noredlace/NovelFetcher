@@ -10,6 +10,7 @@ Projects: `WebScrape.Core` (all the logic, a class library), `WebScrape.Web` (th
 - `WebScrape.Core/NovelStore.cs` — per-novel storage and progress (`state.json`), chapter number parsing, legacy import
 - `WebScrape.Core/EpubBuilder.cs` — builds bucket EPUBs (title, author, cover, description, Calibre series metadata)
 - `WebScrape.Core/CoverGenerator.cs` — draws the text cover with SkiaSharp + embedded DejaVu fonts (`WebScrape.Core/Fonts/`), so it works on Linux/Docker too
+- `WebScrape.Core/ScrapeLog.cs` — run logging: `IScrapeLog` with `LogLine` (time, novel, Info/Warning/Stopped, message). Core never writes to the console itself; `ConsoleScrapeLog` prints the familiar `[Novel] WARNING: ...` format, `CollectingScrapeLog` keeps lines (tests, later the UI). Pass the log in; don't add `Console.WriteLine` to Core.
 - `WebScrape.Core/CalibreUploader.cs` — runs `scripts/calibre-upload.ps1` (via `pwsh`) for volumes queued in `state.json` `PendingUploads`
 - `WebScrape.Web/Program.cs` — the program (output `WebScrape.dll`; run with `dotnet run --project WebScrape.Web`). Commands: no args = scrape enabled novels; `build <NovelIdentifier>` = rebuild all EPUBs from saved chapters (no web requests, no upload); `upload <NovelIdentifier>` = retry queued uploads (no scraping); `import <NovelIdentifier> <folder> <urlPattern>` = one-time import of an old timestamped output folder
 

@@ -175,7 +175,11 @@ namespace WebScrape
         //    catch (Exception ex) { }
         //}
 
-        private void Log(string message) => Console.WriteLine($"[{NovelIdentifier}] {message}");
+        // The log for the run in progress (set by ScrapeWebNovel; each novel runs on its own thread with its own Novel).
+        private IScrapeLog _log = new ConsoleScrapeLog();
+        private void Log(string message) => _log.Info(NovelIdentifier, message);
+        private void Warn(string message) => _log.Warn(NovelIdentifier, message);
+        private void Stop(string message) => _log.Stop(NovelIdentifier, message);
 
         /// <summary>
         /// Scrape new chapters only, resuming from novels/&lt;NovelIdentifier&gt;/state.json, then rebuild the
@@ -187,8 +191,9 @@ namespace WebScrape
         /// - state.json is saved after every chapter, so a crash resumes where it stopped.
         /// - Any error reading a chapter stops the run (instead of skipping it), so there are no gaps.
         /// </summary>
-        public void ScrapeWebNovel(string driverExecutablePath)
+        public void ScrapeWebNovel(string driverExecutablePath, IScrapeLog log)
         {
+            _log = log;
             var store = new NovelStore(NovelIdentifier);
             var state = store.LoadState() ?? new NovelState { NovelIdentifier = NovelIdentifier };
 
@@ -201,7 +206,7 @@ namespace WebScrape
             else
             {
                 Log($"Saved {newChapterNumbers.Count} new chapter(s): {newChapterNumbers.Min()} - {newChapterNumbers.Max()}.");
-                var built = EpubBuilder.BuildBuckets(this, store, state, newChapterNumbers.Select(EpubBuilder.BucketOf));
+                var built = EpubBuilder.BuildBuckets(this, store, state, newChapterNumbers.Select(EpubBuilder.BucketOf), log);
                 if (UploadToCalibre)
                 {
                     foreach (var name in built.Select(Path.GetFileName).OfType<string>())
@@ -242,7 +247,7 @@ namespace WebScrape
                     var resume = WaitForChapter(js, previous: null);
                     if (resume.Snapshot == null)
                     {
-                        Log($"STOPPED: couldn't find the chapter title/text on {driver.Url} within {ChapterWait.DefaultTimeout.TotalSeconds:0}s.");
+                        Stop($"couldn't find the chapter title/text on {driver.Url} within {ChapterWait.DefaultTimeout.TotalSeconds:0}s.");
                         return newChapterNumbers;
                     }
 
@@ -250,7 +255,7 @@ namespace WebScrape
                     var resumeNumber = NovelStore.ParseChapterNumber(resumeTitle);
                     if (resumeNumber != state.LastChapterNumber)
                     {
-                        Log($"STOPPED: expected chapter {state.LastChapterNumber} at {state.LastChapterUrl} but the page shows '{resumeTitle}'. Check the URL in state.json.");
+                        Stop($"expected chapter {state.LastChapterNumber} at {state.LastChapterUrl} but the page shows '{resumeTitle}'. Check the URL in state.json.");
                         return newChapterNumbers;
                     }
 
@@ -270,7 +275,7 @@ namespace WebScrape
                     var wait = WaitForChapter(js, previousPage);
                     if (wait.Outcome == WaitOutcome.Missing || wait.Snapshot == null)
                     {
-                        Log($"STOPPED: couldn't find the chapter title/text on {driver.Url} within {ChapterWait.DefaultTimeout.TotalSeconds:0}s.");
+                        Stop($"couldn't find the chapter title/text on {driver.Url} within {ChapterWait.DefaultTimeout.TotalSeconds:0}s.");
                         break;
                     }
                     if (wait.Outcome == WaitOutcome.Unchanged)
@@ -287,25 +292,25 @@ namespace WebScrape
                     if (number == null)
                     {
                         number = (previousNumber ?? (StartingChapterNumber - 1)) + 1;
-                        Log($"WARNING: no chapter number in title '{title}'; numbering it {number}.");
+                        Warn($"no chapter number in title '{title}'; numbering it {number}.");
                     }
 
                     if (previousNumber != null && number <= previousNumber)
                     {
                         // A new chapter loaded, but its number isn't higher (e.g. numbering restarts each volume).
                         // Saving it would overwrite an earlier chapter, so stop and let a human look.
-                        Log($"STOPPED: the chapter after {previousNumber} is numbered {number} ('{title}', {driver.Url}). Numbering went backwards; nothing saved for it.");
+                        Stop($"the chapter after {previousNumber} is numbered {number} ('{title}', {driver.Url}). Numbering went backwards; nothing saved for it.");
                         break;
                     }
 
                     if (previousNumber != null && number > previousNumber + 1)
                     {
-                        Log($"WARNING: jumped from chapter {previousNumber} to {number}; chapters in between are missing on the site or numbered differently.");
+                        Warn($"jumped from chapter {previousNumber} to {number}; chapters in between are missing on the site or numbered differently.");
                     }
 
                     if (IsLocked(js))
                     {
-                        Log($"STOPPED: chapter {number} '{title}' is locked ({driver.Url}). Nothing saved for it.");
+                        Stop($"chapter {number} '{title}' is locked ({driver.Url}). Nothing saved for it.");
                         break;
                     }
 
@@ -325,13 +330,13 @@ namespace WebScrape
                         // the cleaned chapter is nearly empty, which suggests real content was removed or didn't load.
                         if (IsTooShort(keptTextLength))
                         {
-                            Log($"STOPPED: chapter {number} has only {keptTextLength} chars of visible text on {driver.Url}, so it's probably a loading placeholder or error page. Nothing saved for it. (If it really is that short, set MinChapterTextLength = 0 for this novel.)");
+                            Stop($"chapter {number} has only {keptTextLength} chars of visible text on {driver.Url}, so it's probably a loading placeholder or error page. Nothing saved for it. (If it really is that short, set MinChapterTextLength = 0 for this novel.)");
                             break;
                         }
                     }
                     catch (Exception ex)
                     {
-                        Log($"STOPPED: couldn't read chapter {number} on {driver.Url}: {ex.Message}");
+                        Stop($"couldn't read chapter {number} on {driver.Url}: {ex.Message}");
                         break;
                     }
 

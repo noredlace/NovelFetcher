@@ -40,9 +40,12 @@ namespace WebScrape
         public string EpubDirectory { get; }
         public string StatePath { get; }
 
-        public NovelStore(string novelIdentifier)
+        public NovelStore(string novelIdentifier) : this(novelIdentifier, RootDirectory) { }
+
+        /// <summary>Store under a given novels folder instead of the default (tests; later the UI's data-folder setting).</summary>
+        public NovelStore(string novelIdentifier, string rootDirectory)
         {
-            NovelDirectory = Path.Combine(RootDirectory, novelIdentifier);
+            NovelDirectory = Path.Combine(rootDirectory, novelIdentifier);
             ChaptersDirectory = Path.Combine(NovelDirectory, "chapters");
             EpubDirectory = Path.Combine(NovelDirectory, "epub");
             StatePath = Path.Combine(NovelDirectory, "state.json");
@@ -153,14 +156,14 @@ namespace WebScrape
         /// One-time import of an old timestamped output folder ("00001 - Chapter 1.xhtml" files) into this store.
         /// urlPattern builds each chapter's URL, with {n} replaced by the chapter number.
         /// </summary>
-        public int ImportLegacyFolder(NovelState state, string folder, string urlPattern)
+        public int ImportLegacyFolder(NovelState state, string folder, string urlPattern, IScrapeLog log)
         {
             var imported = 0;
             foreach (var path in Directory.GetFiles(folder, "*.xhtml").OrderBy(p => p))
             {
                 var name = Path.GetFileNameWithoutExtension(path);
                 var match = Regex.Match(name, @"^(\d+) - (.+)$");
-                if (!match.Success) { Console.WriteLine($"  skipping {Path.GetFileName(path)} (unexpected name)"); continue; }
+                if (!match.Success) { log.Warn(state.NovelIdentifier, $"skipping {Path.GetFileName(path)} (unexpected name)"); continue; }
 
                 var title = match.Groups[2].Value.Trim();
                 var number = ParseChapterNumber(title) ?? int.Parse(match.Groups[1].Value);

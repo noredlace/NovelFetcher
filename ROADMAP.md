@@ -38,7 +38,8 @@ commit. Design in [0003](docs/adr/0003-site-profiles-with-overrides.md).
 - No automatic fallback from Custom to Default.
 - Novel list moves to `novels.json`. The migration keeps every existing entry, including disabled ones and the
   commented-out URLs (as a `Notes` field), with a test that checks nothing was lost. Own PR.
-- Scraper reports progress through a logger instead of writing to the console, so the UI can show it.
+- ~~Scraper reports progress through a logger instead of writing to the console, so the UI can show it~~ done
+  2026-12-07 (1b): `IScrapeLog` in Core, no logging package needed.
 - Move the Calibre upload from the PowerShell script into `WebScrape.Core` (C#, still calling `calibredb`), with tests
   ([0006](docs/adr/0006-calibre-upload-from-container.md)). Can be its own PR right after the split.
 - `state.json`, chapters and EPUBs don't change.
