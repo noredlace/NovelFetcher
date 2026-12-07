@@ -277,7 +277,7 @@ namespace WebScrape
                 // Chapter list: https://jadescrolls.com/novel/magic-academys-genius-blinker?tab=2&sort=desc
                 URL = "https://jadescrolls.com/novel/magic-academys-genius-blinker/prologue",
                 IsEnabled = true,
-                RunFirstChapterOnly = true,
+                RunFirstChapterOnly = false,
                 Loop = 1000,
                 Site = Site.JadeScrolls,
                 StartingChapterNumber = 1, // the site numbers the prologue "Chapter 1 Prologue"

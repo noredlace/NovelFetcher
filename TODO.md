@@ -15,7 +15,7 @@
 ## To check during upcoming runs
 - GitHub Actions test workflow hasn't run on GitHub yet. It runs on PRs into master (Linux runner), so the first PR from v261206 is its first real run; Linux wasn't verified locally (Docker Desktop off, WSL has no .NET).
 - New chapter waits: tested live on jadescrolls only (single chapter, resume + Next). Not yet run on fenrirealm (content swapped in place, heavy hidden junk) or over a multi-chapter run, so the politeness pause between chapters hasn't run live yet.
-- Magic Academy's Genius Blinker (jadescrolls): chapters 1-3 scraped (Next works). Still to check: whether chapter numbers restart in each of the site's volumes, and that `LockedSelector` stops the run at the first paid chapter (not tested on a live locked chapter yet).
+- Magic Academy's Genius Blinker (jadescrolls): chapters 1-14 scraped; a 10-chapter run (5-14) took 29s with no duplicates and valid XML. Set to full runs (Loop 1000, no upload). Chapters 1-3 on disk still have `&nbsp;` (saved before the fix; the EPUB is cleaned at build). Still to check: whether chapter numbers restart in each of the site's volumes, and that `LockedSelector` stops the run at the first paid chapter (not tested on a live locked chapter yet).
 - The "up to date" path (Next disabled or missing on the newest chapter) hasn't been hit on a live site yet.
 - The low-visible-text warning (`keptTextLength < 500`) hasn't been triggered yet.
 
