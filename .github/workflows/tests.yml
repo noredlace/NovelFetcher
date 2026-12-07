@@ -1,15 +1,19 @@
-# Builds the solution and runs WebScrape.Tests on pull requests into master (and on demand).
+# Builds the solution and runs WebScrape.Tests on every push (any branch, including master after a merge),
+# on pull requests into master, and on demand. A branch with an open PR runs twice per push (push + PR);
+# that's fine on a public repo, where standard runners are free.
 # The job ("test") is a required status check in the master ruleset, so it must run on every PR:
 # no paths filters, or a docs-only PR would wait forever for a check that never starts.
 # Offline tests only: no Chrome, no web requests, no Calibre.
 name: Tests
 
 on:
+  push:
   pull_request:
     branches: [master]
   workflow_dispatch: # "Run workflow" button on the Actions tab
 
-# A newer push to the same PR cancels the run still going for the older one.
+# A newer push to the same branch (or PR) cancels the run still going for the older one.
+# Push and PR runs have different refs, so they never cancel each other.
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
