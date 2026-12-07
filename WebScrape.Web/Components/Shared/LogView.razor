@@ -1,0 +1,22 @@
+@* Log lines, newest at the bottom; the box stays scrolled to the end while it grows. *@
+
+<div class="log d-flex flex-column-reverse">
+    <div>
+        @foreach (var line in Lines.TakeLast(MaxLines))
+        {
+            <div class="@CssClass(line)">@line</div>
+        }
+        @if (Lines.Count == 0)
+        {
+            <div class="text-body-secondary">(empty)</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Lines { get; set; } = Array.Empty<string>();
+    [Parameter] public int MaxLines { get; set; } = 1000;
+
+    private static string CssClass(string line) =>
+        line.Contains("STOPPED: ") ? "stopped" : line.Contains("WARNING: ") ? "warning" : "";
+}

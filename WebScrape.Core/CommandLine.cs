@@ -3,7 +3,14 @@ namespace WebScrape
     /// <summary>What the program was asked to do (parsed from its arguments).</summary>
     public abstract record Command;
 
-    /// <summary>No arguments: catch up every enabled novel.</summary>
+    /// <summary>No arguments (or `serve`): start the web UI. HostArgs go to ASP.NET (e.g. --urls http://0.0.0.0:5080).</summary>
+    public sealed record ServeCommand(IReadOnlyList<string> HostArgs) : Command
+    {
+        public bool Equals(ServeCommand? other) => other != null && HostArgs.SequenceEqual(other.HostArgs);
+        public override int GetHashCode() => HostArgs.Count;
+    }
+
+    /// <summary>`run --enabled`: catch up every enabled novel (what no arguments did before the web UI).</summary>
     public sealed record ScrapeEnabledCommand : Command;
 
     /// <summary>
@@ -31,7 +38,9 @@ namespace WebScrape
     {
         public const string Usage = """
             Usage:
-              WebScrape                                     catch up every enabled novel
+              WebScrape                                     start the web UI (http://localhost:5080)
+              WebScrape serve [--urls http://0.0.0.0:5080]  the same, with ASP.NET options (e.g. to listen on the network)
+              WebScrape run --enabled                       catch up every enabled novel
               WebScrape run <Novel> [--max N] [--no-upload] catch up one novel, enabled or not
                                                               --max N      at most N new chapters this run
                                                               --no-upload  don't upload to Calibre this run
@@ -48,12 +57,13 @@ namespace WebScrape
 
         public static Command Parse(IReadOnlyList<string> args)
         {
-            if (args.Count == 0) { return new ScrapeEnabledCommand(); }
+            if (args.Count == 0) { return new ServeCommand(Array.Empty<string>()); }
 
             var name = args[0].ToLowerInvariant();
             var rest = args.Skip(1).ToList();
             return name switch
             {
+                "serve" => new ServeCommand(rest),
                 "run" => ParseRun(rest),
                 "list" => rest.Count == 0 ? new ListCommand() : new UsageError("list takes no arguments."),
                 "build" => rest.Count == 1 ? new BuildCommand(rest[0]) : new UsageError("build needs exactly one <Novel>."),
@@ -98,6 +108,11 @@ namespace WebScrape
 
         private static Command ParseRun(List<string> args)
         {
+            if (args.Contains("--enabled"))
+            {
+                return args.Count == 1 ? new ScrapeEnabledCommand() : new UsageError("run --enabled takes no other arguments.");
+            }
+
             string? novel = null;
             int? max = null;
             var noUpload = false;

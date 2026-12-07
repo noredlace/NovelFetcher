@@ -1,9 +1,9 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <!--
-    The program: today the command-line app (scrape / build / upload / import), later the Blazor web UI host
-    (phase 3 switches this to Microsoft.NET.Sdk.Web). The output stays WebScrape.dll so existing commands and the
-    Docker entrypoint (`dotnet WebScrape.dll`) keep working.
+    The program: the web UI (Blazor, interactive server) when started with no arguments or `serve`, and the
+    command-line app otherwise (run / list / build / upload / import). The output stays WebScrape.dll so the commands
+    and the Docker entrypoint (`dotnet WebScrape.dll`) keep working. ADR 0007.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -12,6 +12,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>WebScrape</AssemblyName>
     <RootNamespace>WebScrape</RootNamespace>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
   </PropertyGroup>
 
   <ItemGroup>
