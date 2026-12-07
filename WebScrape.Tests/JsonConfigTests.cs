@@ -10,11 +10,19 @@ namespace WebScrape.Tests;
 /// </summary>
 public class MigrationTests
 {
-    /// <summary>All settable properties as JSON, minus the ones that didn't exist in the C# version.</summary>
+    /// <summary>
+    /// All settable properties as JSON, minus the ones that didn't exist in the C# version. Line endings inside text are
+    /// normalised to LF: the frozen C# copy's multi-line strings (CSS, summaries) take their line endings from the git
+    /// checkout (CRLF on Windows, LF on Linux CI), while the JSON always stores LF.
+    /// </summary>
     private static JObject Fields(object value, params string[] skip)
     {
         var obj = JObject.FromObject(value);
         foreach (var name in skip) { obj.Remove(name); }
+        foreach (var text in obj.Descendants().OfType<JValue>().Where(v => v.Type == JTokenType.String).ToList())
+        {
+            text.Value = ((string)text.Value!).Replace("\r\n", "\n");
+        }
         return obj;
     }
 
@@ -61,6 +69,15 @@ public class MigrationTests
             Assert.True(JToken.DeepEquals(Fields(legacy[i], nameof(Novel.Notes)), Fields(current[i], nameof(Novel.Notes))),
                 $"Novel #{i} '{legacy[i].NovelIdentifier}' runs differently after the move.");
         }
+    }
+
+    [Fact]
+    public void StockFiles_UseOnlyLfLineEndingsInsideText()
+    {
+        // So the novel list is the same on every machine (Windows desktop, Linux CI, Docker).
+        // The two characters backslash-r inside a JSON string = a CRLF line break in the text.
+        Assert.DoesNotContain(@"\r", File.ReadAllText(TestConfig.StockNovelsPath));
+        Assert.DoesNotContain(@"\r", File.ReadAllText(TestConfig.StockSitesPath));
     }
 
     [Fact]

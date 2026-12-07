@@ -16,7 +16,7 @@
     "TitleXPath": "//html/body/div[1]/div[1]/div[1]/header/div/div/div[2]/div/p",
     "BodyXPath": "//html/body/div[1]/div[1]/div[2]/div/div/div/div[1]",
     "NextButtonXPath": "//html/body/div[1]/div[1]/div[2]/footer/div/div/div/div/a[2]",
-    "CSS": "    .blue-box {\r\n      border-style: solid;\r\n      border-width: thick;\r\n      border-color: blue;\r\n      margin: auto;\r\n      width: 50%;\r\n    }\t\r\n    \r\n    .silver-text {\r\n      border-style: solid;\r\n      border-width: thick;\r\n      border-color: silver;\r\n      margin: auto;\r\n    }\r\n\r\n    .gold-text {\r\n      border-style: solid;\r\n      border-width: thick;\r\n      border-color: gold;\r\n      margin: auto;\r\n    }"
+    "CSS": "    .blue-box {\n      border-style: solid;\n      border-width: thick;\n      border-color: blue;\n      margin: auto;\n      width: 50%;\n    }\t\n    \n    .silver-text {\n      border-style: solid;\n      border-width: thick;\n      border-color: silver;\n      margin: auto;\n    }\n\n    .gold-text {\n      border-style: solid;\n      border-width: thick;\n      border-color: gold;\n      margin: auto;\n    }"
   },
   {
     "NovelIdentifier": "MonstruousGenius",
@@ -168,7 +168,7 @@
     "URL": "https://jadescrolls.com/novel/magic-academys-genius-blinker/prologue",
     "IsEnabled": true,
     "Loop": 1000,
-    "Summary": "A character with extreme difficulty and the worst performance, Baek Yu-Seol was considered tr*sh in the game because he couldn’t use magic in a fantasy world where everyone else could.\r\n\r\nHowever…\r\n\r\n[Due to the wrong ending, 90% of Aether World has been destroyed.]\r\n\r\n[Please reach the ‘True Ending.’]\r\n\r\nSuddenly, those words echoed in my mind before I was transmigrated to the Aether World.\r\n\r\n[You can use the skill ‘Flash’.]\r\n\r\n“Why did I possess this character?”\r\n\r\nFlash was the only magic skill I was given.\r\n\r\nSurviving in Stella Academy where many genius mages ran rampant, I became the notorious Flash Mage.",
+    "Summary": "A character with extreme difficulty and the worst performance, Baek Yu-Seol was considered tr*sh in the game because he couldn’t use magic in a fantasy world where everyone else could.\n\nHowever…\n\n[Due to the wrong ending, 90% of Aether World has been destroyed.]\n\n[Please reach the ‘True Ending.’]\n\nSuddenly, those words echoed in my mind before I was transmigrated to the Aether World.\n\n[You can use the skill ‘Flash’.]\n\n“Why did I possess this character?”\n\nFlash was the only magic skill I was given.\n\nSurviving in Stella Academy where many genius mages ran rampant, I became the notorious Flash Mage.",
     "Site": "JadeScrolls",
     "Notes": [
       "Chapter list: https://jadescrolls.com/novel/magic-academys-genius-blinker?tab=2&sort=desc",
