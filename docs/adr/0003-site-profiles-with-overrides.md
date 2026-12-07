@@ -20,7 +20,7 @@ lightnovel-crawler.
 ## Decision
 
 1. Each novel points at a site (`Site = Site.Fenrirealm`) and gets that site's settings. Anything set on the novel
-   itself still wins. (Built: `WebScrape/SiteProfile.cs`.)
+   itself still wins. (Built: `WebScrape.Core/SiteProfile.cs`.)
 2. Planned with the move to JSON configs:
    - Default profiles ship with the app and have a version.
    - An override stores only the fields that differ, so the rest keeps following the default, including later fixes.

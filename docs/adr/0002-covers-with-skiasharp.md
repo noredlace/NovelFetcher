@@ -19,7 +19,7 @@ which only works on Windows. The app is meant to run on Linux in Docker later, s
 
 ## Decision
 
-SkiaSharp, with DejaVu fonts embedded in the app (`WebScrape/Fonts/`, license included).
+SkiaSharp, with DejaVu fonts embedded in the app (`WebScrape.Core/Fonts/`, license included).
 
 ## Consequences
 

@@ -5,6 +5,7 @@
 - Fenrirealm spinner fix: if the comments area ever shows the same spinner icon inside the chapter body, the wait would time out and stop (safe, but the selector would need narrowing). Not seen so far.
 
 ## Later
+- `FlareSolverrSharp` is a package reference in `WebScrape.Core` but nothing uses it. Remove it (ask first).
 - Move the Calibre upload from `scripts/calibre-upload.ps1` to C# (decided 2026-12-07, ADR 0006): still calling `calibredb`; keep the dry run, add-or-replace, duplicate-title refusal, and password via temp file; with tests. In or right after phase 1 (it belongs in `WebScrape.Core`), before phase 4. Update the Calibre skill, CLAUDE.md and the settings allowlist when the script goes away.
 - Maybe move the other repeated configs into profiles too (lightnovelworld x3, wetriedtls/reaperscans x3, woopread/novelmx). Those sites may have changed since, so check them when one is next used.
 - Fenrirealm puts chapters after a certain point behind a login: Absolute Regression's Next on 882 went to `/auth/login` (2026-11-15). The run stopped cleanly and saved everything up to 882. Maybe log a clearer "login required" message when the URL is `/auth/login`. Logging in or getting around the wall is a site-access decision for the user, so don't add it unless asked.
@@ -20,6 +21,7 @@
 - The low-visible-text warning (`keptTextLength < 500`) hasn't been triggered yet.
 
 ## Done
+- 2026-12-07: Phase 1a, project split: `WebScrape.Core` (library with all the logic), `WebScrape.Web` (the program, still `WebScrape.dll`, run with `dotnet run --project WebScrape.Web`), tests reference Core. Moved with `git mv` (history kept), namespace unchanged, no behavior change: 82 tests pass, Release builds, and `build MagicAcademysGeniusBlinker` through the new project produced EPUBs identical to the ones built before the split (all 6, timestamps aside). Rider run configurations need to point at `WebScrape.Web`.
 - 2026-12-07: Tests run on PRs into master and on pushes to master only (not pushes to every branch), so each PR shows one test check instead of two. Master is still re-tested after every merge.
 - 2026-12-07: Spike S2 passed: `calibredb` 9.20 inside the container, run by the unchanged upload script, replaced Calibre book 377 (Genius Blinker volume 6, same file; dry run first). Image 2.71 GB (+979 MB Calibre, +187 MB PowerShell). ADR 0006 accepted; the upload script will move to C# (decided 2026-12-07). Spike code on `spike/calibre-container`.
 - 2026-12-07: Genius Warrior 10-chapter test of the new waits on fenrirealm: chapters 502-511 saved in 54s (~5s per chapter, slower than jadescrolls' ~2.8s, probably fenrirealm's "Verifying access" step), all distinct, valid XML, no hidden characters or spinner stubs. Volume 6 auto-uploaded and replaced Calibre book 353. User decision: no manual catch-up runs for now; keeping novels up to date is left to the scheduler in the Blazor phase.

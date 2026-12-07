@@ -19,10 +19,10 @@ that can be uploaded to my self-hosted Calibre server.
 ## Running it
 
 ```
-dotnet run --project WebScrape                       # scrape every enabled novel
-dotnet run --project WebScrape -- build <Novel>      # rebuild all EPUBs from saved chapters (no web requests)
-dotnet run --project WebScrape -- upload <Novel>     # retry Calibre uploads that failed
-dotnet run --project WebScrape -- import <Novel> <folder> <urlPattern>   # one-time import of an old output folder
+dotnet run --project WebScrape.Web                       # scrape every enabled novel
+dotnet run --project WebScrape.Web -- build <Novel>      # rebuild all EPUBs from saved chapters (no web requests)
+dotnet run --project WebScrape.Web -- upload <Novel>     # retry Calibre uploads that failed
+dotnet run --project WebScrape.Web -- import <Novel> <folder> <urlPattern>   # one-time import of an old output folder
 ```
 
 `<Novel>` is the novel's `NovelIdentifier`.
@@ -32,8 +32,8 @@ chapter numbers going backwards). Everything saved up to that point is kept.
 
 ## Adding a novel
 
-Novels are listed in `WebScrape/NovelCollection.cs` (moving to JSON is planned, see the roadmap). For a site that
-already has a profile in `WebScrape/SiteProfile.cs` (fenrirealm, jadescrolls) an entry only needs the basics:
+Novels are listed in `WebScrape.Core/NovelCollection.cs` (moving to JSON is planned, see the roadmap). For a site that
+already has a profile in `WebScrape.Core/SiteProfile.cs` (fenrirealm, jadescrolls) an entry only needs the basics:
 
 ```csharp
 this.Novels.Add(new Novel
@@ -52,6 +52,12 @@ this.Novels.Add(new Novel
 ```
 
 A new site needs its own profile: XPaths for the chapter title, the chapter text and the Next button.
+
+## Projects
+
+- `WebScrape.Core`: the scraper, cleanup, storage, EPUB building, covers and Calibre upload
+- `WebScrape.Web`: the program you run (later also the web UI)
+- `WebScrape.Tests`: offline tests
 
 ## Output
 

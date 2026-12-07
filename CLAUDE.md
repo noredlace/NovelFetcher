@@ -2,14 +2,16 @@
 
 Novel web scraper: walks a novel site chapter by chapter with undetected Chrome (Selenium), saves each new chapter, and builds 100-chapter "volume" EPUBs. See README.md for goals.
 
-- `WebScrape/NovelCollection.cs` — hardcoded novel configs (URL, Loop, flags, `Site`)
-- `WebScrape/SiteProfile.cs` — `Site` enum + per-site settings (XPaths, `ExcludedSelectors`, `LockedSelector`, `NotReadySelector` for loading placeholders like fenrirealm's "Verifying access…" spinner, CSS) shared by every novel on that site. A novel sets `Site = Site.X`; anything it sets itself overrides the profile. Older entries with `Site.None` still carry their own XPaths.
-- `WebScrape/Novel.cs` — `ScrapeWebNovel()`: resumes from saved progress, scrapes only new chapters, cleans them
-- `WebScrape/NovelStore.cs` — per-novel storage and progress (`state.json`), chapter number parsing, legacy import
-- `WebScrape/EpubBuilder.cs` — builds bucket EPUBs (title, author, cover, description, Calibre series metadata)
-- `WebScrape/CoverGenerator.cs` — draws the text cover with SkiaSharp + embedded DejaVu fonts (`WebScrape/Fonts/`), so it works on Linux/Docker too
-- `WebScrape/CalibreUploader.cs` — runs `scripts/calibre-upload.ps1` (via `pwsh`) for volumes queued in `state.json` `PendingUploads`
-- `WebScrape/Program.cs` — commands: no args = scrape enabled novels; `build <NovelIdentifier>` = rebuild all EPUBs from saved chapters (no web requests, no upload); `upload <NovelIdentifier>` = retry queued uploads (no scraping); `import <NovelIdentifier> <folder> <urlPattern>` = one-time import of an old timestamped output folder
+Projects: `WebScrape.Core` (all the logic, a class library), `WebScrape.Web` (the program: today the command-line app, later the Blazor UI host), `WebScrape.Tests` (xUnit, references Core). Namespace is `WebScrape` everywhere.
+
+- `WebScrape.Core/NovelCollection.cs` — hardcoded novel configs (URL, Loop, flags, `Site`)
+- `WebScrape.Core/SiteProfile.cs` — `Site` enum + per-site settings (XPaths, `ExcludedSelectors`, `LockedSelector`, `NotReadySelector` for loading placeholders like fenrirealm's "Verifying access…" spinner, CSS) shared by every novel on that site. A novel sets `Site = Site.X`; anything it sets itself overrides the profile. Older entries with `Site.None` still carry their own XPaths.
+- `WebScrape.Core/Novel.cs` — `ScrapeWebNovel()`: resumes from saved progress, scrapes only new chapters, cleans them
+- `WebScrape.Core/NovelStore.cs` — per-novel storage and progress (`state.json`), chapter number parsing, legacy import
+- `WebScrape.Core/EpubBuilder.cs` — builds bucket EPUBs (title, author, cover, description, Calibre series metadata)
+- `WebScrape.Core/CoverGenerator.cs` — draws the text cover with SkiaSharp + embedded DejaVu fonts (`WebScrape.Core/Fonts/`), so it works on Linux/Docker too
+- `WebScrape.Core/CalibreUploader.cs` — runs `scripts/calibre-upload.ps1` (via `pwsh`) for volumes queued in `state.json` `PendingUploads`
+- `WebScrape.Web/Program.cs` — the program (output `WebScrape.dll`; run with `dotnet run --project WebScrape.Web`). Commands: no args = scrape enabled novels; `build <NovelIdentifier>` = rebuild all EPUBs from saved chapters (no web requests, no upload); `upload <NovelIdentifier>` = retry queued uploads (no scraping); `import <NovelIdentifier> <folder> <urlPattern>` = one-time import of an old timestamped output folder
 
 ## Output layout (`novels/`, git-ignored, at the repo root)
 - `novels/<NovelIdentifier>/state.json` — last chapter number/URL/title and the list of saved chapters. Saved after every chapter, so a crashed run resumes where it stopped.

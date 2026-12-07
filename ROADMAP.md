@@ -31,7 +31,7 @@ S1 passed on 2026-12-06 (Chrome on Xvfb, both sites; details and follow-ups in A
 Today novels and site profiles are C# (`NovelCollection.cs`, `SiteProfile.cs`), so every change needs a rebuild and a
 commit. Design in [0003](docs/adr/0003-site-profiles-with-overrides.md).
 
-- Split the solution into `WebScrape.Core`, `WebScrape.Web` and `WebScrape.Tests` ([0007](docs/adr/0007-blazor-ui-and-project-split.md)).
+- ~~Split the solution into `WebScrape.Core`, `WebScrape.Web` and `WebScrape.Tests`~~ done 2026-12-07 (1a) ([0007](docs/adr/0007-blazor-ui-and-project-split.md)).
 - Default site profiles ship with the app and have a version.
 - Site overrides (user data): only the fields that differ, with a Default/Custom switch per site that keeps the
   override when switched off. Flag overrides made against an older default.
