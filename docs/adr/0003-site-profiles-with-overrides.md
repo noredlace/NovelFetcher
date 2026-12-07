@@ -1,6 +1,6 @@
 # 0003: Per-site profiles with a Default/Custom override
 
-Status: Accepted (part 1 built, part 2 planned for roadmap phase 1)
+Status: Accepted (built: part 1 on 2026-12-06, part 2 on 2026-12-07)
 Date: 2026-12-06
 
 ## Context
@@ -19,9 +19,10 @@ lightnovel-crawler.
 
 ## Decision
 
-1. Each novel points at a site (`Site = Site.Fenrirealm`) and gets that site's settings. Anything set on the novel
-   itself still wins. (Built: `WebScrape.Core/SiteProfile.cs`.)
-2. Planned with the move to JSON configs:
+1. Each novel points at a site (`"Site": "Fenrirealm"`) and gets that site's settings. Anything set on the novel
+   itself still wins.
+2. With the move to JSON configs (built 2026-12-07: stock profiles in `config/sites.json`, overrides in
+   `novels/site-overrides.json`, code in `WebScrape.Core/SiteProfile.cs`):
    - Default profiles ship with the app and have a version.
    - An override stores only the fields that differ, so the rest keeps following the default, including later fixes.
    - Each site has a Default/Custom switch. Switching to Default keeps the override, so it can be switched back.

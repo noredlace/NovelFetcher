@@ -47,17 +47,17 @@ namespace WebScrape
         /// placeholder or an error page, not a chapter). 0 turns the check off, e.g. for a novel with a genuinely tiny chapter.
         /// </summary>
         public int MinChapterTextLength { get; set; } = 500;
-        /// <summary>Site this novel is on. Its SiteProfile fills in any XPath/selector/CSS the novel leaves empty.</summary>
-        public Site Site { get; set; } = Site.None;
+        /// <summary>
+        /// Name of the site profile this novel uses (a key in config/sites.json, e.g. "Fenrirealm"); "" = none, the novel
+        /// sets its own XPaths. The profile fills in any XPath/selector/CSS the novel leaves empty.
+        /// </summary>
+        public string Site { get; set; } = "";
+        /// <summary>Free-form notes (old URLs, why a setting is what it is). Not used by the scraper.</summary>
+        public List<string> Notes { get; set; } = new();
 
-        /// <summary>Fill empty site-level settings from the novel's SiteProfile. Values set on the novel win.</summary>
-        public void ApplySiteProfile()
+        /// <summary>Fill empty site-level settings from the site's (effective) profile. Values set on the novel win.</summary>
+        public void ApplySiteProfile(SiteProfile profile)
         {
-            if (Site == Site.None) { return; }
-            if (!SiteProfiles.All.TryGetValue(Site, out var profile))
-            {
-                throw new InvalidOperationException($"[{NovelIdentifier}] No SiteProfile for site {Site}.");
-            }
             if (string.IsNullOrEmpty(TitleXPath)) { TitleXPath = profile.TitleXPath; }
             if (string.IsNullOrEmpty(BodyXPath)) { BodyXPath = profile.BodyXPath; }
             if (string.IsNullOrEmpty(NextButtonXPath)) { NextButtonXPath = profile.NextButtonXPath; }

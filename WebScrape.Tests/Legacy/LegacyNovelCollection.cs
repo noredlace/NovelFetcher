@@ -1,11 +1,19 @@
-﻿
-namespace WebScrape
+﻿using WebScrape;
+
+
+namespace WebScrape.Tests.Legacy
 {
-    public class NovelCollection
+    /// <summary>
+    /// FROZEN COPY of WebScrape.Core/NovelCollection.cs as it was before the novel list moved to config/novels.json
+    /// (2026-12-07, phase 1d). Only used by MigrationTests to prove the JSON holds exactly the same novels. Don't edit
+    /// to add novels: edit config/novels.json. Changes vs the original: class name, Site enum values written as the
+    /// profile names, and site profiles are no longer applied in the constructor (MigrationTests does that).
+    /// </summary>
+    public class LegacyNovelCollection
     {
         public List<Novel> Novels = new List<Novel>();
 
-        public NovelCollection() 
+        public LegacyNovelCollection() 
         {
 
             this.Novels.Add(new Novel
@@ -220,7 +228,7 @@ namespace WebScrape
                 IsEnabled = false,
                 RunFirstChapterOnly = false,
                 Loop = 992, // max NEW chapters per run; chapters 1-8 are already saved, so this stops at 1000
-                Site = Site.Fenrirealm, // XPaths, cleanup selectors (and the old pre-Nov-2026 XPaths) are in SiteProfile.cs
+                Site = "Fenrirealm", // XPaths, cleanup selectors (and the old pre-Nov-2026 XPaths) are in the site profile
                 //StartingChapterNumber = 800
                 StartingChapterNumber = 1,
                 UploadToCalibre = true
@@ -249,7 +257,7 @@ namespace WebScrape
                 URL = "https://fenrirealm.com/series/the-genius-warrior-who-remembers-everything/1",
                 IsEnabled = false,
                 Loop = 500,
-                Site = Site.Fenrirealm,
+                Site = "Fenrirealm",
                 StartingChapterNumber = 1,
                 RunFirstChapterOnly = false,
                 UploadToCalibre = true
@@ -263,7 +271,7 @@ namespace WebScrape
                 URL = "https://fenrirealm.com/series/30-years-since-the-prologue/1",
                 IsEnabled = false,
                 Loop = 170,
-                Site = Site.Fenrirealm,
+                Site = "Fenrirealm",
                 StartingChapterNumber = 1,
                 RunFirstChapterOnly = false,
                 UploadToCalibre = true
@@ -279,7 +287,7 @@ namespace WebScrape
                 IsEnabled = true,
                 RunFirstChapterOnly = false,
                 Loop = 1000,
-                Site = Site.JadeScrolls,
+                Site = "JadeScrolls",
                 StartingChapterNumber = 1, // the site numbers the prologue "Chapter 1 Prologue"
                 UploadToCalibre = false,
                 Summary = @"A character with extreme difficulty and the worst performance, Baek Yu-Seol was considered tr*sh in the game because he couldn’t use magic in a fantasy world where everyone else could.
@@ -300,11 +308,6 @@ Flash was the only magic skill I was given.
 
 Surviving in Stella Academy where many genius mages ran rampant, I became the notorious Flash Mage."
             });
-
-            foreach (var novel in this.Novels)
-            {
-                novel.ApplySiteProfile();
-            }
         }
     }
 

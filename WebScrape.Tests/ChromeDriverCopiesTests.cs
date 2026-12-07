@@ -89,7 +89,7 @@ public class ChromeDriverCopiesTests : IDisposable
     public void EveryConfiguredNovel_GetsADistinctFolder()
     {
         // Two novels sharing a driver folder would share a driver file again.
-        var names = new NovelCollection().Novels.Where(n => n.NovelIdentifier != "")
+        var names = TestConfig.StockNovels().Where(n => n.NovelIdentifier != "")
             .Select(n => ChromeDriverCopies.SafeName(n.NovelIdentifier).ToLowerInvariant()).ToList();
         Assert.Equal(names.Count, names.Distinct().Count());
     }

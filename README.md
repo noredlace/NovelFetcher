@@ -32,26 +32,42 @@ chapter numbers going backwards). Everything saved up to that point is kept.
 
 ## Adding a novel
 
-Novels are listed in `WebScrape.Core/NovelCollection.cs` (moving to JSON is planned, see the roadmap). For a site that
-already has a profile in `WebScrape.Core/SiteProfile.cs` (fenrirealm, jadescrolls) an entry only needs the basics:
+Novels are listed in `config/novels.json`. For a site that already has a profile in `config/sites.json`
+(Fenrirealm, JadeScrolls) an entry only needs the basics:
 
-```csharp
-this.Novels.Add(new Novel
+```json
 {
-    NovelIdentifier = "MagicAcademysGeniusBlinker",   // folder name under novels/
-    NovelName = "Magic Academy's Genius Blinker",
-    Author = "Eunmilhi",
-    URL = "https://jadescrolls.com/novel/magic-academys-genius-blinker/prologue",   // first chapter
-    Site = Site.JadeScrolls,
-    IsEnabled = true,
-    RunFirstChapterOnly = true,   // test with one chapter first
-    Loop = 1000,                  // max new chapters per run
-    UploadToCalibre = false,
-    Summary = @"...",
-});
+  "NovelIdentifier": "MagicAcademysGeniusBlinker",
+  "NovelName": "Magic Academy's Genius Blinker",
+  "Author": "Eunmilhi",
+  "URL": "https://jadescrolls.com/novel/magic-academys-genius-blinker/prologue",
+  "Site": "JadeScrolls",
+  "IsEnabled": true,
+  "RunFirstChapterOnly": true,
+  "Loop": 1000,
+  "UploadToCalibre": false,
+  "Summary": "...",
+  "Notes": ["anything worth remembering, e.g. old URLs"]
+}
 ```
 
-A new site needs its own profile: XPaths for the chapter title, the chapter text and the Next button.
+- `NovelIdentifier` is the folder name under `novels/`. `URL` is the first chapter. `RunFirstChapterOnly` is for
+  testing with one chapter; `Loop` is the max new chapters per run.
+- Misspelled field names are reported as errors instead of being ignored.
+- `config/novels.json` is in the repo. For local changes that shouldn't be committed, put entries in
+  `novels/novels.json`: same format, and an entry with the same `NovelIdentifier` replaces the stock one.
+- A new site needs its own profile in `config/sites.json`: XPaths for the chapter title, the chapter text and the
+  Next button.
+- If a site changes its layout before the stock profile is fixed, override just the broken fields in
+  `novels/site-overrides.json` and switch back to the stock profile later:
+
+```json
+{ "Fenrirealm": { "Mode": "Custom", "BasedOnVersion": 20261206, "NextButtonXPath": "//a[@rel='next']" } }
+```
+
+  `"Mode": "Default"` turns the override off but keeps it. A profile's `Version` is the date it last changed
+  (yyyyMMdd); set `BasedOnVersion` to the stock `Version` you overrode. When the stock profile gets a later date, you
+  get a warning to try Default again.
 
 ## Projects
 
