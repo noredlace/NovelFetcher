@@ -1,0 +1,19 @@
+{
+  "Fenrirealm": {
+    "Mode": "Custom",
+    "BasedOnVersion": 20261206,
+    "NextButtonXPath": "//a[@rel='next']",
+    "Notes": [
+      "Custom: these fields replace the stock Fenrirealm profile's; fields left out keep the stock value.",
+      "BasedOnVersion is the stock profile's Version when you made this. When config/sites.json gets a later date, you get a 'try Default' warning."
+    ]
+  },
+  "JadeScrolls": {
+    "Mode": "Default",
+    "BasedOnVersion": 20261206,
+    "BodyXPath": "//div[@id='chapter-body']",
+    "Notes": [
+      "Default: the override is kept but switched off, so the stock JadeScrolls profile is used. Set Mode to Custom to turn it back on."
+    ]
+  }
+}
