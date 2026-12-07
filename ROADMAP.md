@@ -23,7 +23,8 @@ ADR, pass or fail.
 | S2: Calibre from the container | Does `calibredb` in the image upload to the server, and how big does the image get? | [0006](docs/adr/0006-calibre-upload-from-container.md) | 0.5 session |
 | S3 (optional): Blazor run page | Run/Stop and a live log over the current scraper | [0007](docs/adr/0007-blazor-ui-and-project-split.md) | 0.5 session |
 
-S1 passed on 2026-12-06 (Chrome on Xvfb, both sites; details and follow-ups in ADR 0005). S2 next.
+S1 passed on 2026-12-06 (Chrome on Xvfb, both sites; details and follow-ups in ADR 0005). S2 passed on 2026-12-07
+(calibredb in the image uploads to the server; image ~2.7 GB with Chrome and Calibre; see ADR 0006). S3 is optional.
 
 ## Phase 1: configs out of code, layered site profiles
 
@@ -66,8 +67,9 @@ commit. Design in [0003](docs/adr/0003-site-profiles-with-overrides.md).
 Depends on S1 and S2. [0005](docs/adr/0005-run-in-docker-on-unraid.md), [0006](docs/adr/0006-calibre-upload-from-container.md),
 [0008](docs/adr/0008-image-publishing-and-updates.md).
 
-- Image: app, pinned Chrome and ChromeDriver, Chrome on a virtual display (if S1 says so), Calibre upload as decided
-  by S2.
+- Image: app, Chrome on a virtual display (Xvfb), Calibre's `calibredb` (pinned version), and either PowerShell for
+  the existing upload script or the script moved to C# (decide first, see ADR 0006). About 2.5-2.7 GB; split into a
+  tools base image and an app layer.
 - Baked in: code and default site profiles. Mounted `/data`: novel list, site overrides, Calibre settings, `novels/`.
 - Workflow builds the image after a merge to master (tests must pass) and pushes `latest` and `sha-<commit>` to
   ghcr.io.
