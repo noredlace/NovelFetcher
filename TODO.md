@@ -9,16 +9,17 @@
 - Fenrirealm puts chapters after a certain point behind a login: Absolute Regression's Next on 882 went to `/auth/login` (2026-11-15). The run stopped cleanly and saved everything up to 882. Maybe log a clearer "login required" message when the URL is `/auth/login`. Logging in or getting around the wall is a site-access decision for the user, so don't add it unless asked.
 - Maybe: a read-only `-Find` option on the upload script, since direct `calibredb` lookups need the login Claude can't read.
 - The upload script's duplicate refusal hasn't been triggered for real (testing it risks creating a duplicate Claude can't delete).
-- Move novel configs out of `NovelCollection.cs` into JSON (e.g. `novel.json`) so updating a novel doesn't need a commit.
+- Major next steps (JSON configs with per-site Default/Custom profile overrides, `run`/`list` commands, web UI, Docker on Unraid, schedule) are scoped in `ROADMAP.md`.
 
 ## To check during upcoming runs
-- GitHub Actions test workflow hasn't run on GitHub yet. It runs on PRs into master (Linux runner), so the first PR from v261206 is its first real run; Linux wasn't verified locally (Docker Desktop off, WSL has no .NET).
-- New chapter waits: tested live on jadescrolls only (single chapter, resume + Next). Not yet run on fenrirealm (content swapped in place, heavy hidden junk) or over a multi-chapter run, so the politeness pause between chapters hasn't run live yet.
-- Magic Academy's Genius Blinker (jadescrolls): chapters 1-14 scraped; a 10-chapter run (5-14) took 29s with no duplicates and valid XML. Set to full runs (Loop 1000, no upload). Chapters 1-3 on disk still have `&nbsp;` (saved before the fix; the EPUB is cleaned at build). Still to check: whether chapter numbers restart in each of the site's volumes, and that `LockedSelector` stops the run at the first paid chapter (not tested on a live locked chapter yet).
+- New chapter waits haven't run on fenrirealm yet (content swapped in place, heavy hidden junk). Jadescrolls is fine (488 chapters, see Done).
+- Genius Blinker chapter 50 writes a magic word in Fraktur math letters (U+1D586-1D59F, real text, kept). Kobo fonts may show boxes there; check on the e-reader.
 - The "up to date" path (Next disabled or missing on the newest chapter) hasn't been hit on a live site yet.
 - The low-visible-text warning (`keptTextLength < 500`) hasn't been triggered yet.
 
 ## Done
+- 2026-12-06: Genius Blinker full run: chapters 15-502 in 23 min (~2.8s per chapter with the new waits), then stopped at 503, the first paid chapter (`LockedSelector`'s first live test; nothing saved for it). 502 chapters, no gaps, no duplicate bodies, 502 unique URLs, chapters 4+ valid XML on disk, all 6 EPUBs (volumes 1-5 complete, 501-600 has 2) parse strictly. Chapter numbers didn't restart at the site's volume boundaries. Not uploaded to Calibre (upload off). Later runs resume at 502 and stop at 503 until it's free.
+- 2026-12-06: GitHub Actions test workflow passed on the first PR (Linux, PRs into master only).
 - 2026-12-06: Dropped the generated volume covers (user doesn't use them): removed `CoverGenerator.cs`, the System.Drawing.Common package, and the Windows-only checks that existed for it. EPUBs build without a cover image. Already-uploaded Calibre books keep the cover Calibre stored for them.
 - 2026-12-06: Added `WebScrape.Tests` (xUnit, user-approved packages: xunit, xunit.runner.visualstudio, Microsoft.NET.Test.Sdk). 46 tests, all offline. Checked that they catch regressions by breaking the chapter-change check and the `&nbsp;` fix on purpose (5 failures), then restoring.
 - 2026-12-06: Faster chapter waits. `ChapterWait` replaces the fixed 5s/2s sleeps: after Next it polls (250ms) until the title and a whole-body fingerprint both differ from the previous chapter and read the same twice in a row, then a random 1.5-3s pause before the next click. Outcomes: Ready / Unchanged (Next did nothing: up to date) / Missing (title or body never appeared: stop). A new chapter whose number doesn't go up now stops the run instead of being treated as the end (protects against per-volume numbering). Live test: resume at 3 + Next to 4 took 6s total including Chrome start.
