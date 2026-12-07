@@ -11,7 +11,8 @@ namespace WebScrape
         int LastChapter,
         DateTime? LastRun,
         bool Upload,
-        int PendingUploads)
+        int PendingUploads,
+        string LastResult = "")
     {
         /// <summary>Status of every real novel (the blank template entry is skipped). Only reads; creates no folders.</summary>
         public static List<NovelStatus> For(IEnumerable<Novel> novels, SiteProfileSet sites, string? novelsRoot = null)
@@ -20,6 +21,7 @@ namespace WebScrape
             return novels.Where(n => n.NovelIdentifier.Length > 0).Select(n =>
             {
                 var state = NovelStore.ReadState(novelsRoot, n.NovelIdentifier);
+                var last = FileRunHistory.ReadLastResult(novelsRoot, n.NovelIdentifier);
                 return new NovelStatus(
                     n.NovelIdentifier,
                     n.IsEnabled,
@@ -28,7 +30,8 @@ namespace WebScrape
                     state?.LastChapterNumber ?? 0,
                     state == null || state.UpdatedAt == default ? null : state.UpdatedAt,
                     n.UploadToCalibre,
-                    state?.PendingUploads.Count ?? 0);
+                    state?.PendingUploads.Count ?? 0,
+                    last == null ? "" : $"{last.Kind.ToString().ToLowerInvariant()}: {last.Summary}");
             }).ToList();
         }
 
@@ -41,10 +44,12 @@ namespace WebScrape
             return stale ? $"{site} (Custom, older)" : $"{site} (Custom)";
         }
 
-        /// <summary>Plain-text table for the console.</summary>
+        private static string Shorten(string text, int max) => text.Length <= max ? text : text[..(max - 3)] + "...";
+
+        /// <summary>Plain-text table for the console. Last result is cut to 70 characters (the log file has the rest).</summary>
         public static string Table(IReadOnlyList<NovelStatus> rows)
         {
-            var header = new[] { "Novel", "Enabled", "Site", "Chapters", "Last", "Last run", "Upload", "Pending" };
+            var header = new[] { "Novel", "Enabled", "Site", "Chapters", "Last", "Last run", "Upload", "Pending", "Last result" };
             var cells = rows.Select(r => new[]
             {
                 r.Novel,
@@ -55,6 +60,7 @@ namespace WebScrape
                 r.LastRun?.ToString("yyyy-MM-dd HH:mm") ?? "never",
                 r.Upload ? "yes" : "no",
                 r.PendingUploads > 0 ? r.PendingUploads.ToString() : "-",
+                Shorten(r.LastResult.Length > 0 ? r.LastResult : "-", 70),
             }).ToList();
 
             var widths = header.Select((h, i) => Math.Max(h.Length, cells.Count == 0 ? 0 : cells.Max(c => c[i].Length))).ToArray();
