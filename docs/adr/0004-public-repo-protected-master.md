@@ -26,7 +26,8 @@ Public repo. `master` has a ruleset:
 - no force pushes, no deleting `master`
 - branches are deleted after merge (repo setting)
 
-Tests run on every push, on PRs into master, and on demand, on Linux.
+Tests run on PRs into master, on pushes to master (after each merge), and on demand, on Linux. (Until 2026-12-07
+they also ran on pushes to every branch, which showed every PR's check twice.)
 
 ## Consequences
 
