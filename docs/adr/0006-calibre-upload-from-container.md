@@ -1,6 +1,6 @@
 # 0006: How to upload to Calibre from the container
 
-Status: Accepted (calibredb in the image; upload logic moves from PowerShell to C#)
+Status: Accepted (calibredb in the image; upload logic moved from PowerShell to C# on 2026-12-07)
 Date: 2026-12-06
 
 ## Context
@@ -63,9 +63,26 @@ Problems the spike hit (and the fix, for the real Dockerfile):
    `/home/app/.config`: `chmod -R a+rX /opt/calibre` and remove that folder in the build.
 
 For the real version:
-- The script looks for `config/` next to `scripts/`. In Docker, either keep that layout (link the mounted
-  `/data/config`), or use the environment variables the script already supports (`CALIBRE_SERVER_URL`,
-  `CALIBRE_LIBRARY`, `CALIBRE_USERNAME`, `CALIBRE_PASSWORD`, `CALIBREDB_PATH`), which fit Unraid's container
-  settings. The password comes from Unraid, never from the image.
+- Settings in Docker: the environment variables (`CALIBRE_SERVER_URL`, `CALIBRE_LIBRARY`, `CALIBRE_USERNAME`,
+  `CALIBRE_PASSWORD`, `CALIBREDB_PATH`), which fit Unraid's container settings. The app reads them first, and without
+  a repo around it (a container) it reads only them. The password comes from Unraid, never from the image.
+  (Written for the script; still true for the C# version.)
 - With Chrome and Calibre the image is about 2.7 GB. A base image with the tools (changes rarely) plus the app on
   top (changes every merge) keeps everyday updates small.
+
+## Moved to C# (2026-12-07)
+
+`scripts/calibre-upload.ps1` is gone. The same logic is in `WebScrape.Core/CalibreUploader.cs` and `Calibredb.cs`,
+still calling `calibredb`, so the image needs no PowerShell (-187 MB):
+
+- Same behaviour: title, author and series read from the EPUB; the library's titles listed to decide add or replace;
+  dry run; refuses a same-title, other-author duplicate unless `--allow-duplicate`; uploads a copy named `book.epub`
+  so Calibre can't guess metadata from the file name; password through calibredb's `<f:path>` option from a temp
+  file (owner-only on Linux), deleted after the call.
+- Only two calibredb commands can run: listing titles and `add --automerge overwrite` with one `.epub`
+  (`CalibredbCommands.IsAllowed`, checked before calibredb starts, and covered by tests). The guardrail moved from
+  shell deny rules, which can't see inside the app, to this check plus ask-protection on the two files.
+- Commands: `upload <Novel> [--dry-run]` for queued volumes, `upload-file <path.epub> [--dry-run] [--author "X"]
+  [--allow-duplicate]` for one file. For Claude, every upload command asks the user first, dry runs included.
+- Checked on the desktop: dry run ("book id(s) 377 ... will be REPLACED"), then the real upload ("Merged book ids:
+  377", same file, nothing visible changed). No password in any output.
