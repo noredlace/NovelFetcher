@@ -1,0 +1,108 @@
+namespace WebScrape
+{
+    /// <summary>What a chapter page shows right now: its title and a fingerprint of the body text.</summary>
+    public record PageSnapshot(string Title, int BodyLength, int BodyHash);
+
+    public enum WaitOutcome
+    {
+        /// <summary>A (new) chapter is on the page and has stopped changing.</summary>
+        Ready,
+        /// <summary>The page still shows the previous chapter (e.g. Next did nothing on the newest chapter).</summary>
+        Unchanged,
+        /// <summary>The title or body never appeared (wrong page, login wall, layout change).</summary>
+        Missing,
+    }
+
+    public record WaitResult(WaitOutcome Outcome, PageSnapshot? Snapshot);
+
+    /// <summary>
+    /// Waits for a chapter to load instead of sleeping a fixed time. Sites like fenrirealm and jadescrolls swap the
+    /// chapter in place after Next, so right after the click the old chapter is still on the page. This polls until
+    /// the page shows a different chapter than `previous`, and the same snapshot twice in a row (so a half-swapped
+    /// page isn't read).
+    /// </summary>
+    public static class ChapterWait
+    {
+        public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
+        public static readonly TimeSpan DefaultPollInterval = TimeSpan.FromMilliseconds(250);
+
+        /// <param name="read">Reads the page; null while the title/body elements aren't there yet.</param>
+        /// <param name="previous">The chapter we just left, or null when any chapter will do (first page, resume).</param>
+        /// <param name="sleep">Thread.Sleep in real use; tests pass a fake that advances their clock.</param>
+        /// <param name="elapsed">Time since the wait started.</param>
+        public static WaitResult WaitForChapter(
+            Func<PageSnapshot?> read, PageSnapshot? previous, TimeSpan timeout, TimeSpan pollInterval,
+            Action<TimeSpan> sleep, Func<TimeSpan> elapsed)
+        {
+            PageSnapshot? candidate = null; // a changed snapshot seen once; Ready when seen again unchanged
+            PageSnapshot? last = null;
+
+            while (true)
+            {
+                var snapshot = read();
+                if (snapshot != null)
+                {
+                    last = snapshot;
+                    if (IsDifferentChapter(snapshot, previous))
+                    {
+                        if (snapshot == candidate) { return new WaitResult(WaitOutcome.Ready, snapshot); }
+                        candidate = snapshot;
+                    }
+                    else
+                    {
+                        candidate = null;
+                    }
+                }
+                else
+                {
+                    candidate = null;
+                }
+
+                if (elapsed() >= timeout)
+                {
+                    // Out of time: a new chapter seen only once still beats giving up.
+                    if (candidate != null) { return new WaitResult(WaitOutcome.Ready, candidate); }
+                    return last == null ? new WaitResult(WaitOutcome.Missing, null) : new WaitResult(WaitOutcome.Unchanged, last);
+                }
+
+                sleep(pollInterval);
+            }
+        }
+
+        /// <summary>
+        /// A different chapter has different body text and a different title. Many chapters start with the same
+        /// translator credits, so the fingerprint covers the whole body. If the title is empty (a site whose title
+        /// XPath reads nothing), only the body is compared.
+        /// </summary>
+        public static bool IsDifferentChapter(PageSnapshot current, PageSnapshot? previous)
+        {
+            if (previous == null) { return true; }
+            var bodyChanged = current.BodyLength != previous.BodyLength || current.BodyHash != previous.BodyHash;
+            var titleChanged = current.Title != previous.Title || previous.Title.Length == 0;
+            return bodyChanged && titleChanged;
+        }
+
+        /// <summary>Politeness pause between chapters: random 1.5-3s, so requests don't come at a fixed bot-like rhythm.</summary>
+        public static TimeSpan PolitenessDelay(Random random) => TimeSpan.FromMilliseconds(1500 + random.Next(0, 1501));
+
+        /// <summary>
+        /// JavaScript that reads the page in one call, without Selenium's implicit wait: returns null until the
+        /// document is complete and both XPaths match, else { title, bodyLength, bodyHash }.
+        /// arguments[0] = title XPath, arguments[1] = body XPath.
+        /// </summary>
+        public const string SnapshotScript = @"
+            if (document.readyState !== 'complete') return null;
+            var find = function (xpath) {
+                return document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
+            };
+            var title = find(arguments[0]);
+            var body = find(arguments[1]);
+            if (!title || !body) return null;
+            var text = body.textContent || '';
+            if (text.trim().length === 0) return null;
+            var hash = 0;
+            for (var i = 0; i < text.length; i++) { hash = (hash * 31 + text.charCodeAt(i)) | 0; }
+            return { title: title.innerText || title.textContent || '', bodyLength: text.length, bodyHash: hash };
+        ";
+    }
+}

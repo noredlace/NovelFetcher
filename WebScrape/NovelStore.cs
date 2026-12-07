@@ -116,7 +116,7 @@ namespace WebScrape
         {
             // Strip invisible characters again on the way out, so chapters saved before a filter
             // improvement are cleaned when the EPUB is rebuilt (no re-scrape needed).
-            return NovelSite.StripInvisibleChars(ExtractBody(File.ReadAllText(Path.Combine(ChaptersDirectory, record.File))));
+            return Novel.CleanChapterHtml(ExtractBody(File.ReadAllText(Path.Combine(ChaptersDirectory, record.File))));
         }
 
         public static string ExtractBody(string xhtml)

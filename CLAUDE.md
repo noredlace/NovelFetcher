@@ -2,11 +2,11 @@
 
 Novel web scraper: walks a novel site chapter by chapter with undetected Chrome (Selenium), saves each new chapter, and builds 100-chapter "volume" EPUBs. See README.md for goals.
 
-- `WebScrape/NovelSiteCollection.cs` — hardcoded novel configs (URL, XPaths, Loop, flags)
-- `WebScrape/NovelSite.cs` — `ScrapeWebNovel()`: resumes from saved progress, scrapes only new chapters, cleans them
+- `WebScrape/NovelCollection.cs` — hardcoded novel configs (URL, Loop, flags, `Site`)
+- `WebScrape/SiteProfile.cs` — `Site` enum + per-site settings (XPaths, `ExcludedSelectors`, `LockedSelector`, CSS) shared by every novel on that site. A novel sets `Site = Site.X`; anything it sets itself overrides the profile. Older entries with `Site.None` still carry their own XPaths.
+- `WebScrape/Novel.cs` — `ScrapeWebNovel()`: resumes from saved progress, scrapes only new chapters, cleans them
 - `WebScrape/NovelStore.cs` — per-novel storage and progress (`state.json`), chapter number parsing, legacy import
-- `WebScrape/EpubBuilder.cs` — builds bucket EPUBs (title, author, cover, description, Calibre series metadata)
-- `WebScrape/CoverGenerator.cs` — draws the text cover (System.Drawing, Windows-only)
+- `WebScrape/EpubBuilder.cs` — builds bucket EPUBs (title, author, description, Calibre series metadata; no cover image)
 - `WebScrape/CalibreUploader.cs` — runs `scripts/calibre-upload.ps1` (via `pwsh`) for volumes queued in `state.json` `PendingUploads`
 - `WebScrape/Program.cs` — commands: no args = scrape enabled novels; `build <NovelIdentifier>` = rebuild all EPUBs from saved chapters (no web requests, no upload); `upload <NovelIdentifier>` = retry queued uploads (no scraping); `import <NovelIdentifier> <folder> <urlPattern>` = one-time import of an old timestamped output folder
 
@@ -23,14 +23,14 @@ Novel web scraper: walks a novel site chapter by chapter with undetected Chrome 
 - To verify a change, run a single novel with `RunFirstChapterOnly = true`. No full loops unless asked.
 - Don't toggle `IsEnabled` on novels without asking; which novels are active is the user's call.
 - Don't add or tune site-protection bypasses (FlareSolverr, undetected-driver settings, CAPTCHA handling) unless asked.
-- Keep the existing throttling delays (5s before / 2s after each chapter) unless a change is approved.
+- Keep the throttling: after Next, `ChapterWait` polls until a different chapter has loaded (title + body fingerprint, stable for two reads, 30s timeout), then a random 1.5-3s politeness pause between chapters (user-approved 2026-12-06; was a fixed 5s + 2s). Don't shorten or remove the pause without asking.
 
 ## Code & config
-- `NovelSiteCollection.cs` is user data: add/edit entries when asked, never delete or "clean up" existing ones (including commented-out URLs).
-- Long-term goal (not current focus): move novel configs out of code into JSON (e.g. `novel.json`) so updating a novel doesn't require a commit. Don't start this unless asked, but avoid changes that make it harder.
-- .NET 10 (upgraded from 7 on 2026-11-15, user-approved), C#, nullable enabled. Windows-only (cover drawing uses System.Drawing). No framework changes or new NuGet packages without asking.
+- `NovelCollection.cs` is user data: add/edit entries when asked, never delete or "clean up" existing ones (including commented-out URLs).
+- Long-term plan in `ROADMAP.md` (JSON configs with per-site override toggle, commands, web UI, Docker on Unraid). Don't start it unless asked, but avoid changes that make it harder.
+- .NET 10 (upgraded from 7 on 2026-11-15, user-approved), C#, nullable enabled. No Windows-only code since the cover drawing was dropped (2026-12-06, user's call: covers aren't used); keep it that way unless asked. No framework changes or new NuGet packages without asking.
 - ChromeDriver is not pinned: `Program.cs` calls `ChromeDriverInstaller().Auto()` (from Selenium.UndetectedChromeDriver) once at startup to fetch the driver matching installed Chrome. Don't re-add the `Selenium.WebDriver.ChromeDriver` package.
-- Keep `dotnet build WebScrape.sln` passing. There are no tests yet.
+- Keep `dotnet build WebScrape.sln` and `dotnet test WebScrape.sln` passing. `WebScrape.Tests` (xUnit) covers the offline logic: chapter-number parsing, HTML cleanup/XML validity, title normalization, site profiles and config sanity, volume ranges, and `ChapterWait` (fake page + fake clock, no browser). Add a test when fixing a bug in that logic. GitHub Actions (`.github/workflows/tests.yml`) runs the same build + tests on pull requests into master and on demand, on ubuntu-latest. Not on every push: the repo is private and Actions minutes are capped (Linux counts 1x, Windows 2x), so don't add triggers or switch to Windows without asking. Keep the tests offline (no Chrome, web, or Calibre) so they run on Linux.
 - Don't touch `bin/`, `obj/`, `.vs/`, or generated output (`novels/`, old timestamped folders, `.epub` files), except through the app's own commands. Never hand-edit `state.json`.
 
 ## Calibre server (allowlist only)
@@ -44,4 +44,4 @@ Novel web scraper: walks a novel site chapter by chapter with undetected Chrome 
 - Don't commit or push unless asked. `git` works through the Bash tool (it isn't on PowerShell's PATH); the user also uses Fork.
 
 ## Content cleaning
-`NovelSite.CleanBodyScript` removes elements hidden on the live page (anti-scraping junk text, aria-hidden, display:none, sr-only clipping), script/style tags, and `ExcludedSelectors`. `StripInvisibleChars` removes invisible watermark characters: zero-width chars, soft hyphens, and variation selectors (U+FE00-FE0F, U+E0000-E01EF). Fenrirealm hides more junk than real text (~125k junk chars vs ~30k real per chapter), so hidden-text volume alone is not a sign of a problem. It also embeds a binary watermark of U+E0100-E0102 characters (~4,500 per chapter) that browsers don't draw but Kobo e-readers show as boxes. When checking EPUBs, scan for any private-use or astral (surrogate-pair) characters, not just known ones.
+`Novel.CleanBodyScript` removes elements hidden on the live page (anti-scraping junk text, aria-hidden, display:none, sr-only clipping), script/style tags, and `ExcludedSelectors`. `StripInvisibleChars` removes invisible watermark characters: zero-width chars, soft hyphens, and variation selectors (U+FE00-FE0F, U+E0000-E01EF). `CleanChapterHtml` (used on save and on EPUB build) runs that and also makes the HTML valid XML: `&nbsp;` becomes `&#160;` and void elements are self-closed (`<br>` to `<br />`). Chrome's innerHTML writes both the HTML way, which strict XML parsers (Edge on .xhtml, Kobo's .epub renderer) reject. Fenrirealm hides more junk than real text (~125k junk chars vs ~30k real per chapter), so hidden-text volume alone is not a sign of a problem. It also embeds a binary watermark of U+E0100-E0102 characters (~4,500 per chapter) that browsers don't draw but Kobo e-readers show as boxes. When checking EPUBs, scan for any private-use or astral (surrogate-pair) characters, not just known ones.

@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Net;
-using System.Runtime.Versioning;
 using System.Text;
 using QuickEPUB;
 
@@ -11,7 +10,6 @@ namespace WebScrape
     /// Bucket titles always use the full range, e.g. "Name (501 - 600)", even when only partly filled,
     /// so re-uploading a growing bucket replaces the same Calibre book instead of creating a new one.
     /// </summary>
-    [SupportedOSPlatform("windows")]
     public static class EpubBuilder
     {
         public const int BucketSize = 100;
@@ -22,7 +20,7 @@ namespace WebScrape
         public static (int First, int Last) RangeOf(int bucket) => (bucket * BucketSize + 1, (bucket + 1) * BucketSize);
 
         /// <summary>Rebuild the given buckets; returns the paths of the EPUBs written.</summary>
-        public static List<string> BuildBuckets(NovelSite novel, NovelStore store, NovelState state, IEnumerable<int> buckets)
+        public static List<string> BuildBuckets(Novel novel, NovelStore store, NovelState state, IEnumerable<int> buckets)
         {
             var written = new List<string>();
             foreach (var bucket in buckets.Distinct().OrderBy(b => b))
@@ -33,12 +31,12 @@ namespace WebScrape
             return written;
         }
 
-        public static List<string> BuildAllBuckets(NovelSite novel, NovelStore store, NovelState state)
+        public static List<string> BuildAllBuckets(Novel novel, NovelStore store, NovelState state)
         {
             return BuildBuckets(novel, store, state, state.Chapters.Select(c => BucketOf(c.Number)));
         }
 
-        private static string? BuildBucket(NovelSite novel, NovelStore store, NovelState state, int bucket)
+        private static string? BuildBucket(Novel novel, NovelStore store, NovelState state, int bucket)
         {
             var (first, last) = RangeOf(bucket);
             var chapters = state.Chapters.Where(c => c.Number >= first && c.Number <= last).OrderBy(c => c.Number).ToList();
@@ -54,19 +52,19 @@ namespace WebScrape
                 epub.AddResource("style.css", EpubResourceType.CSS, new MemoryStream(Encoding.UTF8.GetBytes(novel.CSS)));
             }
 
-            var cover = CoverGenerator.CreatePng(novel.NovelName, novel.Author, volume, first, last);
-            epub.AddResource("cover.png", EpubResourceType.PNG, new MemoryStream(cover), true);
-
             foreach (var chapter in chapters)
             {
-                epub.AddSection(chapter.Title, store.LoadChapterBody(chapter), hasCss ? "style.css" : null);
+                var body = store.LoadChapterBody(chapter);
+                WarnIfNotXml(novel, chapter, body);
+                epub.AddSection(chapter.Title, body, hasCss ? "style.css" : null);
             }
 
             // Description: how full the bucket is, so a partly filled "(501 - 600)" is clear in Calibre.
             var lastSaved = chapters[^1].Number;
-            var description = chapters.Count == BucketSize
+            var fullness = chapters.Count == BucketSize
                 ? $"Chapters {first}–{last} (complete, {BucketSize} chapters). Last updated {DateTime.Now:yyyy-MM-dd}."
                 : $"Chapters {chapters[0].Number}–{lastSaved} of {first}–{last} ({chapters.Count} of {BucketSize}). Last updated {DateTime.Now:yyyy-MM-dd}.";
+            var description = string.IsNullOrWhiteSpace(novel.Summary) ? fullness : novel.Summary.Trim() + "\n\n" + fullness;
 
             // QuickEPUB closes the stream it exports to, so copy the bytes into a fresh, writable stream.
             byte[] exported;
@@ -85,8 +83,24 @@ namespace WebScrape
             File.WriteAllBytes(tempPath, buffer.ToArray());
             File.Move(tempPath, path, overwrite: true);
 
-            Console.WriteLine($"[{novel.NovelIdentifier}] Built {fileName}: {chapters.Count} chapter(s), {description}");
+            Console.WriteLine($"[{novel.NovelIdentifier}] Built {fileName}: {chapters.Count} chapter(s), {fullness}");
             return path;
+        }
+
+        /// <summary>
+        /// EPUB chapters are XHTML, which strict readers (Kobo's .epub renderer, epubcheck) parse as XML.
+        /// Novel.CleanChapterHtml fixes the HTML-isms we know about; this flags anything else so it gets noticed.
+        /// </summary>
+        private static void WarnIfNotXml(Novel novel, ChapterRecord chapter, string body)
+        {
+            try
+            {
+                System.Xml.Linq.XElement.Parse("<div>" + body + "</div>");
+            }
+            catch (System.Xml.XmlException ex)
+            {
+                Console.WriteLine($"[{novel.NovelIdentifier}] WARNING: chapter {chapter.Number} ({chapter.File}) isn't valid XML, strict e-readers may fail on it: {ex.Message}");
+            }
         }
 
         /// <summary>

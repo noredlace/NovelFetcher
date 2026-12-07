@@ -9,17 +9,11 @@ using WebScrape;
 //       one-time import of an old timestamped output folder; {n} in urlPattern = chapter number,
 //       e.g. "https://fenrirealm.com/series/the-genius-warrior-who-remembers-everything/{n}"
 
-if (!OperatingSystem.IsWindows())
-{
-    Console.WriteLine("This app needs Windows (cover images use System.Drawing).");
-    return 1;
-}
+NovelCollection novelCollection = new NovelCollection();
 
-NovelSiteCollection novelSiteCollection = new NovelSiteCollection();
-
-NovelSite FindNovel(string identifier) =>
-    novelSiteCollection.NovelSites.FirstOrDefault(n => n.NovelIdentifier == identifier)
-    ?? throw new ArgumentException($"No novel with NovelIdentifier '{identifier}' in NovelSiteCollection.");
+Novel FindNovel(string identifier) =>
+    novelCollection.Novels.FirstOrDefault(n => n.NovelIdentifier == identifier)
+    ?? throw new ArgumentException($"No novel with NovelIdentifier '{identifier}' in NovelCollection.");
 
 if (args.Length >= 2 && args[0] == "build")
 {
@@ -66,12 +60,12 @@ var driverExecutablePath = await new ChromeDriverInstaller().Auto();
 
 List<Thread> threads = new List<Thread>();
 
-foreach (var novel in novelSiteCollection.NovelSites)
+foreach (var novel in novelCollection.Novels)
 {
     if (!novel.IsEnabled)
     { continue; }
 
-    threads.Add(new Thread(obj => { if (OperatingSystem.IsWindows()) { novel.ScrapeWebNovel(driverExecutablePath); } }));
+    threads.Add(new Thread(obj => novel.ScrapeWebNovel(driverExecutablePath)));
 }
 
 foreach (Thread thread in threads)

@@ -1,6 +1,8 @@
 ﻿.vs
 WebScrape/bin
 WebScrape/obj
+WebScrape.Tests/bin
+WebScrape.Tests/obj
 .idea/
 config/calibre.json
 novels/

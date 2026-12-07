@@ -1,14 +1,14 @@
 ﻿
 namespace WebScrape
 {
-    public class NovelSiteCollection
+    public class NovelCollection
     {
-        public List<NovelSite> NovelSites = new List<NovelSite>();
+        public List<Novel> Novels = new List<Novel>();
 
-        public NovelSiteCollection() 
+        public NovelCollection() 
         {
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "Reaper",
                 NovelName = "Reaper of the Drifting Moon",
@@ -23,7 +23,7 @@ namespace WebScrape
                 NextButtonXPath = "//div[@class='next-episode']//a"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "LoneSF",
                 NovelName = "The Lone SF Transmigrator in the Otherworld Forum",
@@ -59,7 +59,7 @@ namespace WebScrape
     }"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "MonstruousGenius",
                 NovelName = "I was mistaken as a monstruous genius",
@@ -74,7 +74,7 @@ namespace WebScrape
                 NextButtonXPath = "//div[@class=\"nav-next \"]//a"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "MonstruousGenius2",
                 NovelName = "I was mistaken as a monstruous genius",
@@ -89,7 +89,7 @@ namespace WebScrape
                 NextButtonXPath = "//div[@class='nav-next ']//a"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "AcademyWeaponReplicator",
                 NovelName = "Academy's Weapon Replicator",
@@ -104,7 +104,7 @@ namespace WebScrape
                 NextButtonXPath = "//a[text() = \"Next Chapter\"]"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "IronBloodSwordHound",
                 NovelName = "The return of the Iron Blood Sword Hound",
@@ -119,7 +119,7 @@ namespace WebScrape
                 NextButtonXPath = "//a[@class='button nextchap ']"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "RegressorsTale",
                 NovelName = "A Regressors Tale of Cultivation",
@@ -134,7 +134,7 @@ namespace WebScrape
                 NextButtonXPath = "//div[@class='flex flex-row gap-x-3 justify-center grow-0 px-4 py-3 rounded']/a"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "LightningIsTheOnlyWay",
                 NovelName = "Lightning Is the Only Way",
@@ -150,7 +150,7 @@ namespace WebScrape
                 NextButtonXPath = "//a[@class='button nextchap ']"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "ChroniclesOfTheHeavenlyDemon",
                 NovelName = "Chronicles of the Heavenly Demon",
@@ -165,7 +165,7 @@ namespace WebScrape
                 NextButtonXPath = "//a[@class='button nextchap ']"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "",
                 NovelName = "",
@@ -180,7 +180,7 @@ namespace WebScrape
                 NextButtonXPath = ""
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "Infinite Mage",
                 NovelName = "Infinite Mage",
@@ -195,7 +195,7 @@ namespace WebScrape
                 NextButtonXPath = "//div[@class='flex flex-row gap-x-3 justify-center grow-0 px-4 py-3 rounded']/a"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "MainCharRolePlayer",
                 NovelName = "Is It Bad That the Main Character’s a Roleplayer?",
@@ -210,36 +210,23 @@ namespace WebScrape
                 NextButtonXPath = "//div[@class='flex flex-row gap-x-3 justify-center grow-0 px-4 py-3 rounded']/a"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "AbsoluteRegression",
                 NovelName = "Absolute Regression",
                 Author = "Jang Young Hun",
                 //URL = "https://fenrirealm.com/series/absolute-regression/800",
                 URL = "https://fenrirealm.com/series/absolute-regression/1",
-                IsEnabled = true,
+                IsEnabled = false,
                 RunFirstChapterOnly = false,
                 Loop = 992, // max NEW chapters per run; chapters 1-8 are already saved, so this stops at 1000
-                // Old XPaths (fenrirealm layout before Nov 2026):
-                //TitleXPath = "//*[@id=\"reader-area\"]/div/div[2]/div[1]/h2",
-                //BodyXPath = "//*[@id=\"reader-area\"]/div/div[2]",
-                //NextButtonXPath = "//*[@id=\"reader-area\"]/div/div[2]/div[6]/button[2]",
-                TitleXPath = "//div[contains(@class,'chapter-view')]//h2",
-                BodyXPath = "//div[starts-with(@id,'reader-area-')]",
-                NextButtonXPath = "//button[normalize-space()='Next Chapter']",
-                ExcludedSelectors = new string[]
-                    {
-                        "div[aria-hidden='true']", // Hides aria-hidden divs
-                        ".ads-banner",             // Hides elements with class 'ads-banner'
-                        "script",                  // Hides all script tags
-                        "#comments"                // Hides the comments section container
-                    },
+                Site = Site.Fenrirealm, // XPaths, cleanup selectors (and the old pre-Nov-2026 XPaths) are in SiteProfile.cs
                 //StartingChapterNumber = 800
                 StartingChapterNumber = 1,
                 UploadToCalibre = true
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "The Youngest Son of the Eunhae Merchant",
                 NovelName = "The Youngest Son of the Eunhae Merchant",
@@ -254,7 +241,7 @@ namespace WebScrape
                 NextButtonXPath = "//div[@class='nav-next']//a"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "TheGeniusWarriorWhoRemembersEverything",
                 NovelName = "The Genius Warrior Who Remembers Everything",
@@ -262,20 +249,62 @@ namespace WebScrape
                 URL = "https://fenrirealm.com/series/the-genius-warrior-who-remembers-everything/1",
                 IsEnabled = false,
                 Loop = 500,
-                TitleXPath = "//div[contains(@class,'chapter-view')]//h2",
-                BodyXPath = "//div[starts-with(@id,'reader-area-')]",
-                NextButtonXPath = "//button[normalize-space()='Next Chapter']",
-                ExcludedSelectors = new string[]
-                    {
-                        "div[aria-hidden='true']", // Hides aria-hidden divs
-                        ".ads-banner",             // Hides elements with class 'ads-banner'
-                        "script",                  // Hides all script tags
-                        "#comments"                // Hides the comments section container
-                    },
+                Site = Site.Fenrirealm,
                 StartingChapterNumber = 1,
                 RunFirstChapterOnly = false,
                 UploadToCalibre = true
             });
+            
+            this.Novels.Add(new Novel
+            {
+                NovelIdentifier = "30YearsSinceThePrologue",
+                NovelName = "30 Years Since the Prologue",
+                Author = "IPPO",
+                URL = "https://fenrirealm.com/series/30-years-since-the-prologue/1",
+                IsEnabled = false,
+                Loop = 170,
+                Site = Site.Fenrirealm,
+                StartingChapterNumber = 1,
+                RunFirstChapterOnly = false,
+                UploadToCalibre = true
+            });
+
+            this.Novels.Add(new Novel
+            {
+                NovelIdentifier = "MagicAcademysGeniusBlinker",
+                NovelName = "Magic Academy's Genius Blinker",
+                Author = "Eunmilhi",
+                // Chapter list: https://jadescrolls.com/novel/magic-academys-genius-blinker?tab=2&sort=desc
+                URL = "https://jadescrolls.com/novel/magic-academys-genius-blinker/prologue",
+                IsEnabled = true,
+                RunFirstChapterOnly = false,
+                Loop = 1000,
+                Site = Site.JadeScrolls,
+                StartingChapterNumber = 1, // the site numbers the prologue "Chapter 1 Prologue"
+                UploadToCalibre = false,
+                Summary = @"A character with extreme difficulty and the worst performance, Baek Yu-Seol was considered tr*sh in the game because he couldn’t use magic in a fantasy world where everyone else could.
+
+However…
+
+[Due to the wrong ending, 90% of Aether World has been destroyed.]
+
+[Please reach the ‘True Ending.’]
+
+Suddenly, those words echoed in my mind before I was transmigrated to the Aether World.
+
+[You can use the skill ‘Flash’.]
+
+“Why did I possess this character?”
+
+Flash was the only magic skill I was given.
+
+Surviving in Stella Academy where many genius mages ran rampant, I became the notorious Flash Mage."
+            });
+
+            foreach (var novel in this.Novels)
+            {
+                novel.ApplySiteProfile();
+            }
         }
     }
 
