@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Net;
-using System.Runtime.Versioning;
 using System.Text;
 using QuickEPUB;
 
@@ -11,7 +10,6 @@ namespace WebScrape
     /// Bucket titles always use the full range, e.g. "Name (501 - 600)", even when only partly filled,
     /// so re-uploading a growing bucket replaces the same Calibre book instead of creating a new one.
     /// </summary>
-    [SupportedOSPlatform("windows")]
     public static class EpubBuilder
     {
         public const int BucketSize = 100;
@@ -53,9 +51,6 @@ namespace WebScrape
             {
                 epub.AddResource("style.css", EpubResourceType.CSS, new MemoryStream(Encoding.UTF8.GetBytes(novel.CSS)));
             }
-
-            var cover = CoverGenerator.CreatePng(novel.NovelName, novel.Author, volume, first, last);
-            epub.AddResource("cover.png", EpubResourceType.PNG, new MemoryStream(cover), true);
 
             foreach (var chapter in chapters)
             {

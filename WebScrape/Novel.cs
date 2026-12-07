@@ -176,7 +176,6 @@ namespace WebScrape
         /// - state.json is saved after every chapter, so a crash resumes where it stopped.
         /// - Any error reading a chapter stops the run (instead of skipping it), so there are no gaps.
         /// </summary>
-        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         public void ScrapeWebNovel(string driverExecutablePath)
         {
             var store = new NovelStore(NovelIdentifier);
@@ -210,7 +209,6 @@ namespace WebScrape
         }
 
         /// <summary>Scrape new chapters (see ScrapeWebNovel); returns the chapter numbers saved this run.</summary>
-        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         private List<int> ScrapeNewChapters(NovelStore store, NovelState state, string driverExecutablePath)
         {
             var newChapterNumbers = new List<int>();

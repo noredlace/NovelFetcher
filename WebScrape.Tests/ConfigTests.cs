@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using WebScrape;
 
 namespace WebScrape.Tests;
@@ -27,7 +26,6 @@ public class ChapterNumberTests
     }
 }
 
-[SupportedOSPlatform("windows")]
 public class VolumeTests
 {
     [Theory]

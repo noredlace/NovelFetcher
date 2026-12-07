@@ -9,12 +9,6 @@ using WebScrape;
 //       one-time import of an old timestamped output folder; {n} in urlPattern = chapter number,
 //       e.g. "https://fenrirealm.com/series/the-genius-warrior-who-remembers-everything/{n}"
 
-if (!OperatingSystem.IsWindows())
-{
-    Console.WriteLine("This app needs Windows (cover images use System.Drawing).");
-    return 1;
-}
-
 NovelCollection novelCollection = new NovelCollection();
 
 Novel FindNovel(string identifier) =>
@@ -71,7 +65,7 @@ foreach (var novel in novelCollection.Novels)
     if (!novel.IsEnabled)
     { continue; }
 
-    threads.Add(new Thread(obj => { if (OperatingSystem.IsWindows()) { novel.ScrapeWebNovel(driverExecutablePath); } }));
+    threads.Add(new Thread(obj => novel.ScrapeWebNovel(driverExecutablePath)));
 }
 
 foreach (Thread thread in threads)

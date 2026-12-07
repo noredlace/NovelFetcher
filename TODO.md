@@ -10,7 +10,6 @@
 - Maybe: a read-only `-Find` option on the upload script, since direct `calibredb` lookups need the login Claude can't read.
 - The upload script's duplicate refusal hasn't been triggered for real (testing it risks creating a duplicate Claude can't delete).
 - Move novel configs out of `NovelCollection.cs` into JSON (e.g. `novel.json`) so updating a novel doesn't need a commit.
-- Cover drawing uses System.Drawing (Windows-only). If the scraper ever runs on Unraid/Docker/Linux, it needs a cross-platform image library (new package; ask first).
 
 ## To check during upcoming runs
 - GitHub Actions test workflow hasn't run on GitHub yet. It runs on PRs into master (Linux runner), so the first PR from v261206 is its first real run; Linux wasn't verified locally (Docker Desktop off, WSL has no .NET).
@@ -20,6 +19,7 @@
 - The low-visible-text warning (`keptTextLength < 500`) hasn't been triggered yet.
 
 ## Done
+- 2026-12-06: Dropped the generated volume covers (user doesn't use them): removed `CoverGenerator.cs`, the System.Drawing.Common package, and the Windows-only checks that existed for it. EPUBs build without a cover image. Already-uploaded Calibre books keep the cover Calibre stored for them.
 - 2026-12-06: Added `WebScrape.Tests` (xUnit, user-approved packages: xunit, xunit.runner.visualstudio, Microsoft.NET.Test.Sdk). 46 tests, all offline. Checked that they catch regressions by breaking the chapter-change check and the `&nbsp;` fix on purpose (5 failures), then restoring.
 - 2026-12-06: Faster chapter waits. `ChapterWait` replaces the fixed 5s/2s sleeps: after Next it polls (250ms) until the title and a whole-body fingerprint both differ from the previous chapter and read the same twice in a row, then a random 1.5-3s pause before the next click. Outcomes: Ready / Unchanged (Next did nothing: up to date) / Missing (title or body never appeared: stop). A new chapter whose number doesn't go up now stops the run instead of being treated as the end (protects against per-volume numbering). Live test: resume at 3 + Next to 4 took 6s total including Chrome start.
 - 2026-12-06: Chapters are now valid XML. Chrome's innerHTML writes `&nbsp;` and unclosed `<br>`, which strict XML parsers reject (Edge on .xhtml, Kobo's .epub renderer, epubcheck). `Novel.CleanChapterHtml` (on save and on build) turns `&nbsp;` into `&#160;` and self-closes void elements, and the EPUB build warns about any chapter that still isn't valid XML. Simulated on all 1,554 saved chapters: 0 left invalid. Only the Genius Blinker EPUB was rebuilt; the others (and their Calibre copies) still have the old markup until they're rebuilt (`build <NovelIdentifier>`). User said re-uploading the old ones isn't needed.
