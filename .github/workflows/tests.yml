@@ -1,14 +1,12 @@
 # Builds the solution and runs WebScrape.Tests on pull requests into master (and on demand).
-# Not on every push: the repo is private and Actions minutes are capped.
+# The job ("test") is a required status check in the master ruleset, so it must run on every PR:
+# no paths filters, or a docs-only PR would wait forever for a check that never starts.
 # Offline tests only: no Chrome, no web requests, no Calibre.
 name: Tests
 
 on:
   pull_request:
     branches: [master]
-    # Docs-only changes don't need a test run.
-    paths-ignore:
-      - '**.md'
   workflow_dispatch: # "Run workflow" button on the Actions tab
 
 # A newer push to the same PR cancels the run still going for the older one.
