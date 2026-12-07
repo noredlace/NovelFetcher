@@ -3,7 +3,7 @@
 ## Next up
 
 - Fenrirealm spinner fix: if the comments area ever shows the same spinner icon inside the chapter body, the wait would time out and stop (safe, but the selector would need narrowing). Not seen so far.
-- Novels starting Chrome at the same time crash on Linux ("Text file busy" when both patch chromedriver). Lock driver creation or give each novel its own driver copy. Needed before Docker.
+- Live-check two novels running at once (each now gets its own ChromeDriver copy). Tests cover the copying; a real parallel run hasn't happened yet.
 
 ## Later
 - Maybe move the other repeated configs into profiles too (lightnovelworld x3, wetriedtls/reaperscans x3, woopread/novelmx). Those sites may have changed since, so check them when one is next used.
@@ -20,6 +20,7 @@
 - The low-visible-text warning (`keptTextLength < 500`) hasn't been triggered yet.
 
 ## Done
+- 2026-12-07: Parallel novels: each novel now runs with its own ChromeDriver copy (`ChromeDriverCopies`, in a `per-novel/<id>/` folder next to the downloaded driver, refreshed when the driver updates), because the undetected driver patches the file it's given and two novels sharing one crash ("Text file busy" on Linux, found in spike S1; Windows locks running exes). An unexpected error in one novel is now logged and no longer takes the other novels down.
 - 2026-12-06: Fenrirealm "Verifying access…" spinner (spike S1): new site setting `NotReadySelector` (CSS, checked inside the chapter body by `ChapterWait`'s snapshot script); fenrirealm uses the spinner icon `.lucide-loader-circle`. Near-empty chapters now stop the run instead of being saved: `MinChapterTextLength` per novel (default 500, 0 = off). Tests use the spinner markup captured by the spike. Live check (Absolute Regression ch. 1 into a scratch folder, upload off): saved the real chapter (same text as the desktop copy, valid XML, no stub) in 7s. Not logged whether the spinner appeared during that run.
 - 2026-12-06: Spike S1 passed: the scraper runs in a Linux Docker container with Chrome on Xvfb and got identical chapters from jadescrolls and fenrirealm. ADR 0005 accepted; findings and follow-ups recorded there. Spike code on `spike/docker-chrome` (not for merging).
 - 2026-12-06: Added `docs/adr/` (ADRs 0001-0004 accepted, 0005-0008 proposed with spikes S1/S2), reworked ROADMAP.md as spikes then phases, and rewrote README.md (what it does, requirements, commands, adding a novel, output, tests).

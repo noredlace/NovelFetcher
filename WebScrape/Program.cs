@@ -65,7 +65,20 @@ foreach (var novel in novelCollection.Novels)
     if (!novel.IsEnabled)
     { continue; }
 
-    threads.Add(new Thread(obj => novel.ScrapeWebNovel(driverExecutablePath)));
+    threads.Add(new Thread(obj =>
+    {
+        // Novels run in parallel, so each gets its own ChromeDriver copy (the undetected driver patches the file it's
+        // given, and two novels patching/running the same file fails). An error in one novel is logged and doesn't
+        // take the others down.
+        try
+        {
+            novel.ScrapeWebNovel(ChromeDriverCopies.ForNovel(driverExecutablePath, novel.NovelIdentifier));
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[{novel.NovelIdentifier}] STOPPED: unexpected error: {ex}");
+        }
+    }));
 }
 
 foreach (Thread thread in threads)
