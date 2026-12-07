@@ -1,4 +1,5 @@
-﻿using OpenQA.Selenium;
+﻿using System.Text.RegularExpressions;
+using OpenQA.Selenium;
 using OpenQA.Selenium.Chrome;
 using SeleniumUndetectedChromeDriver;
 
@@ -29,6 +30,13 @@ namespace WebScrape
         public int StartingChapterNumber { get; set; } = 1;
         /// <summary>After a run, upload the volumes that got new chapters to Calibre (via scripts/calibre-upload.ps1).</summary>
         public bool UploadToCalibre { get; set; } = false;
+        /// <summary>Book blurb; goes above the "how full is this volume" line in each EPUB's description.</summary>
+        public string Summary { get; set; } = "";
+        /// <summary>
+        /// CSS selector that matches only on locked/paywalled chapters (e.g. jadescrolls shows a 100-char teaser).
+        /// When it matches, the run stops before saving that chapter. Checked with JavaScript, so there's no implicit wait.
+        /// </summary>
+        public string LockedSelector { get; set; } = "";
 
         /// <summary>
         /// Clones the chapter body and removes junk from the clone:
@@ -186,7 +194,7 @@ namespace WebScrape
                     driver.Navigate().GoToUrl(state.LastChapterUrl);
                     Thread.Sleep(5000);
 
-                    var resumeTitle = driver.FindElement(By.XPath(TitleXPath)).Text.Trim();
+                    var resumeTitle = NormalizeTitle(driver.FindElement(By.XPath(TitleXPath)).Text);
                     var resumeNumber = NovelStore.ParseChapterNumber(resumeTitle);
                     if (resumeNumber != state.LastChapterNumber)
                     {
@@ -210,7 +218,7 @@ namespace WebScrape
                     string title;
                     try
                     {
-                        title = driver.FindElement(By.XPath(TitleXPath)).Text.Trim();
+                        title = NormalizeTitle(driver.FindElement(By.XPath(TitleXPath)).Text);
                     }
                     catch (Exception ex)
                     {
@@ -230,7 +238,7 @@ namespace WebScrape
                         // The page didn't move on (e.g. Next is disabled on the newest chapter, or the page is slow).
                         // Give it one more chance before deciding there are no more chapters.
                         Thread.Sleep(5000);
-                        title = driver.FindElement(By.XPath(TitleXPath)).Text.Trim();
+                        title = NormalizeTitle(driver.FindElement(By.XPath(TitleXPath)).Text);
                         number = NovelStore.ParseChapterNumber(title) ?? number;
                         if (number <= previousNumber)
                         {
@@ -244,6 +252,12 @@ namespace WebScrape
                     if (previousNumber != null && number > previousNumber + 1)
                     {
                         Log($"WARNING: jumped from chapter {previousNumber} to {number}; chapters in between are missing on the site or numbered differently.");
+                    }
+
+                    if (IsLocked(js))
+                    {
+                        Log($"STOPPED: chapter {number} '{title}' is locked ({driver.Url}). Nothing saved for it.");
+                        break;
                     }
 
                     string cleanHTML;
@@ -293,6 +307,16 @@ namespace WebScrape
             }
 
             return newChapterNumbers;
+        }
+
+        /// <summary>Titles can span several lines (e.g. "Chapter 12" + chapter name); collapse them to one line.</summary>
+        private static string NormalizeTitle(string text) => Regex.Replace(text, @"\s+", " ").Trim();
+
+        /// <summary>True when LockedSelector is set and matches something on the page.</summary>
+        private bool IsLocked(IJavaScriptExecutor js)
+        {
+            if (string.IsNullOrWhiteSpace(LockedSelector)) { return false; }
+            return js.ExecuteScript("return document.querySelector(arguments[0]) !== null;", LockedSelector) is true;
         }
 
         /// <summary>Click the Next button with JavaScript (works even when it's scrolled out of view). False if there's none.</summary>

@@ -64,9 +64,10 @@ namespace WebScrape
 
             // Description: how full the bucket is, so a partly filled "(501 - 600)" is clear in Calibre.
             var lastSaved = chapters[^1].Number;
-            var description = chapters.Count == BucketSize
+            var fullness = chapters.Count == BucketSize
                 ? $"Chapters {first}–{last} (complete, {BucketSize} chapters). Last updated {DateTime.Now:yyyy-MM-dd}."
                 : $"Chapters {chapters[0].Number}–{lastSaved} of {first}–{last} ({chapters.Count} of {BucketSize}). Last updated {DateTime.Now:yyyy-MM-dd}.";
+            var description = string.IsNullOrWhiteSpace(novel.Summary) ? fullness : novel.Summary.Trim() + "\n\n" + fullness;
 
             // QuickEPUB closes the stream it exports to, so copy the bytes into a fresh, writable stream.
             byte[] exported;
@@ -85,7 +86,7 @@ namespace WebScrape
             File.WriteAllBytes(tempPath, buffer.ToArray());
             File.Move(tempPath, path, overwrite: true);
 
-            Console.WriteLine($"[{novel.NovelIdentifier}] Built {fileName}: {chapters.Count} chapter(s), {description}");
+            Console.WriteLine($"[{novel.NovelIdentifier}] Built {fileName}: {chapters.Count} chapter(s), {fullness}");
             return path;
         }
 
