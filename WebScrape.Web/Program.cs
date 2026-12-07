@@ -9,6 +9,9 @@ using WebScrape;
 //       one-time import of an old timestamped output folder; {n} in urlPattern = chapter number,
 //       e.g. "https://fenrirealm.com/series/the-genius-warrior-who-remembers-everything/{n}"
 
+// All scraper/EPUB/upload progress goes through this; the program's own messages (usage, errors) stay plain console.
+var log = new ConsoleScrapeLog();
+
 NovelCollection novelCollection = new NovelCollection();
 
 Novel FindNovel(string identifier) =>
@@ -21,7 +24,7 @@ if (args.Length >= 2 && args[0] == "build")
     var store = new NovelStore(novel.NovelIdentifier);
     var state = store.LoadState();
     if (state == null || state.Chapters.Count == 0) { Console.WriteLine($"No saved chapters for {novel.NovelIdentifier}."); return 1; }
-    EpubBuilder.BuildAllBuckets(novel, store, state);
+    EpubBuilder.BuildAllBuckets(novel, store, state, log);
     return 0;
 }
 
@@ -31,7 +34,7 @@ if (args.Length >= 2 && args[0] == "upload")
     var store = new NovelStore(novel.NovelIdentifier);
     var state = store.LoadState();
     if (state == null || state.PendingUploads.Count == 0) { Console.WriteLine($"Nothing queued for upload for {novel.NovelIdentifier}."); return 0; }
-    CalibreUploader.UploadPending(store, state, msg => Console.WriteLine($"[{novel.NovelIdentifier}] {msg}"));
+    CalibreUploader.UploadPending(store, state, log.For(novel.NovelIdentifier));
     return state.PendingUploads.Count == 0 ? 0 : 1;
 }
 
@@ -41,10 +44,10 @@ if (args.Length >= 4 && args[0] == "import")
     var store = new NovelStore(novel.NovelIdentifier);
     if (store.LoadState() != null) { Console.WriteLine($"{store.StatePath} already exists; not importing over existing progress."); return 1; }
     var state = new NovelState { NovelIdentifier = novel.NovelIdentifier };
-    var count = store.ImportLegacyFolder(state, args[2], args[3]);
+    var count = store.ImportLegacyFolder(state, args[2], args[3], log);
     store.SaveState(state);
     Console.WriteLine($"Imported {count} chapter(s) into {store.NovelDirectory}; last chapter {state.LastChapterNumber} ({state.LastChapterUrl}).");
-    EpubBuilder.BuildAllBuckets(novel, store, state);
+    EpubBuilder.BuildAllBuckets(novel, store, state, log);
     return 0;
 }
 
@@ -72,11 +75,11 @@ foreach (var novel in novelCollection.Novels)
         // take the others down.
         try
         {
-            novel.ScrapeWebNovel(ChromeDriverCopies.ForNovel(driverExecutablePath, novel.NovelIdentifier));
+            novel.ScrapeWebNovel(ChromeDriverCopies.ForNovel(driverExecutablePath, novel.NovelIdentifier), log);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[{novel.NovelIdentifier}] STOPPED: unexpected error: {ex}");
+            log.Stop(novel.NovelIdentifier, $"unexpected error: {ex}");
         }
     }));
 }

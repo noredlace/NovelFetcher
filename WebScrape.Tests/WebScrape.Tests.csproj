@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\WebScrape\WebScrape.csproj" />
+    <ProjectReference Include="..\WebScrape.Core\WebScrape.Core.csproj" />
   </ItemGroup>
 
 </Project>

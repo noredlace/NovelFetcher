@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The program: today the command-line app (scrape / build / upload / import), later the Blazor web UI host
+    (phase 3 switches this to Microsoft.NET.Sdk.Web). The output stays WebScrape.dll so existing commands and the
+    Docker entrypoint (`dotnet WebScrape.dll`) keep working.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>WebScrape</AssemblyName>
+    <RootNamespace>WebScrape</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WebScrape.Core\WebScrape.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,6 +1,8 @@
 ﻿.vs
-WebScrape/bin
-WebScrape/obj
+WebScrape.Core/bin
+WebScrape.Core/obj
+WebScrape.Web/bin
+WebScrape.Web/obj
 WebScrape.Tests/bin
 WebScrape.Tests/obj
 .idea/
