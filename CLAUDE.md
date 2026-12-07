@@ -6,7 +6,8 @@ Novel web scraper: walks a novel site chapter by chapter with undetected Chrome 
 - `WebScrape/SiteProfile.cs` — `Site` enum + per-site settings (XPaths, `ExcludedSelectors`, `LockedSelector`, CSS) shared by every novel on that site. A novel sets `Site = Site.X`; anything it sets itself overrides the profile. Older entries with `Site.None` still carry their own XPaths.
 - `WebScrape/Novel.cs` — `ScrapeWebNovel()`: resumes from saved progress, scrapes only new chapters, cleans them
 - `WebScrape/NovelStore.cs` — per-novel storage and progress (`state.json`), chapter number parsing, legacy import
-- `WebScrape/EpubBuilder.cs` — builds bucket EPUBs (title, author, description, Calibre series metadata; no cover image)
+- `WebScrape/EpubBuilder.cs` — builds bucket EPUBs (title, author, cover, description, Calibre series metadata)
+- `WebScrape/CoverGenerator.cs` — draws the text cover with SkiaSharp + embedded DejaVu fonts (`WebScrape/Fonts/`), so it works on Linux/Docker too
 - `WebScrape/CalibreUploader.cs` — runs `scripts/calibre-upload.ps1` (via `pwsh`) for volumes queued in `state.json` `PendingUploads`
 - `WebScrape/Program.cs` — commands: no args = scrape enabled novels; `build <NovelIdentifier>` = rebuild all EPUBs from saved chapters (no web requests, no upload); `upload <NovelIdentifier>` = retry queued uploads (no scraping); `import <NovelIdentifier> <folder> <urlPattern>` = one-time import of an old timestamped output folder
 
@@ -28,7 +29,7 @@ Novel web scraper: walks a novel site chapter by chapter with undetected Chrome 
 ## Code & config
 - `NovelCollection.cs` is user data: add/edit entries when asked, never delete or "clean up" existing ones (including commented-out URLs).
 - Long-term plan in `ROADMAP.md` (JSON configs with per-site override toggle, commands, web UI, Docker on Unraid). Don't start it unless asked, but avoid changes that make it harder.
-- .NET 10 (upgraded from 7 on 2026-11-15, user-approved), C#, nullable enabled. No Windows-only code since the cover drawing was dropped (2026-12-06, user's call: covers aren't used); keep it that way unless asked. No framework changes or new NuGet packages without asking.
+- .NET 10 (upgraded from 7 on 2026-11-15, user-approved), C#, nullable enabled. No Windows-only code: covers use SkiaSharp (MIT) with `SkiaSharp.NativeAssets.Linux.NoDependencies` (2026-12-06, replaced System.Drawing). Keep it cross-platform. Don't switch to ImageSharp 3.2+/4.x: Release builds (CI, Docker) need a paid-tier Six Labors license key. No framework changes or new NuGet packages without asking.
 - ChromeDriver is not pinned: `Program.cs` calls `ChromeDriverInstaller().Auto()` (from Selenium.UndetectedChromeDriver) once at startup to fetch the driver matching installed Chrome. Don't re-add the `Selenium.WebDriver.ChromeDriver` package.
 - Keep `dotnet build WebScrape.sln` and `dotnet test WebScrape.sln` passing. `WebScrape.Tests` (xUnit) covers the offline logic: chapter-number parsing, HTML cleanup/XML validity, title normalization, site profiles and config sanity, volume ranges, and `ChapterWait` (fake page + fake clock, no browser). Add a test when fixing a bug in that logic. GitHub Actions (`.github/workflows/tests.yml`) runs the same build + tests on pull requests into master and on demand, on ubuntu-latest. Not on every push: the repo is private and Actions minutes are capped (Linux counts 1x, Windows 2x), so don't add triggers or switch to Windows without asking. Keep the tests offline (no Chrome, web, or Calibre) so they run on Linux.
 - Don't touch `bin/`, `obj/`, `.vs/`, or generated output (`novels/`, old timestamped folders, `.epub` files), except through the app's own commands. Never hand-edit `state.json`.

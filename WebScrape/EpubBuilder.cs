@@ -52,6 +52,9 @@ namespace WebScrape
                 epub.AddResource("style.css", EpubResourceType.CSS, new MemoryStream(Encoding.UTF8.GetBytes(novel.CSS)));
             }
 
+            var cover = CoverGenerator.CreatePng(novel.NovelName, novel.Author, volume, first, last);
+            epub.AddResource("cover.png", EpubResourceType.PNG, new MemoryStream(cover), true);
+
             foreach (var chapter in chapters)
             {
                 var body = store.LoadChapterBody(chapter);
