@@ -13,6 +13,13 @@
     <PackageReference Include="QuickEPUB" Version="1.2.0" />
     <PackageReference Include="Selenium.UndetectedChromeDriver" Version="1.1.4" />
     <PackageReference Include="Selenium.WebDriver" Version="4.52.0" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Cover fonts are embedded so covers look the same on Windows, Linux and Docker (which often has no fonts). -->
+    <EmbeddedResource Include="Fonts\*.ttf" LogicalName="Fonts.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

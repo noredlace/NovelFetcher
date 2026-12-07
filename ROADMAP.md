@@ -16,7 +16,7 @@ override and easy to switch back to the default once the default is fixed.
   resume from `state.json`, fenrirealm hidden-text/watermark cleanup, paid-chapter stop, summary + series metadata.
   LNC's source files are still a handy reference for finding a site's selectors.
 - **Overrides are per site only** (not per novel) in the UI.
-- **No covers** (dropped 2026-12-06), so nothing ties the app to Windows.
+- **Covers are cross-platform** (SkiaSharp + embedded fonts since 2026-12-06), so nothing ties the app to Windows.
 - **The repo being private isn't for a secret**: no credentials are in it (`config/calibre.json` is git-ignored).
   A public image would still expose the code and site profiles; decide registry visibility in stage 4.
 
