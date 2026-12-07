@@ -1,6 +1,6 @@
 # 0005: Run the scraper in Docker on Unraid
 
-Status: Proposed (needs spike S1)
+Status: Accepted (Chrome on Xvfb; one confirmation run on Unraid still to do)
 Date: 2026-12-06
 
 ## Context
@@ -17,7 +17,7 @@ Chrome through when it runs inside a container. Fenrirealm in particular has bot
 
 ## Decision
 
-Not decided. Leaning towards Docker with Chrome on Xvfb, if the spike shows the sites accept it.
+Run it in Docker with normal Chrome on a virtual display (Xvfb). Spike S1 passed on both sites without headless mode.
 
 What the container would look like if it goes ahead:
 - Image: the app, a pinned Chrome and matching ChromeDriver (the startup auto-download is fragile in containers).
@@ -37,4 +37,33 @@ What the container would look like if it goes ahead:
 - If it fails: record what blocked it. The plan becomes "UI on the desktop first, Docker later". Changing
   undetected-driver or bot-protection settings to get through needs a separate OK.
 
-Result: not run yet.
+Result (2026-12-06): passed, in Docker Desktop on the PC (same home IP as Unraid).
+
+| Site | Chapter | Mode | Result |
+|---|---|---|---|
+| jadescrolls | Genius Blinker prologue | Xvfb | pass, first try |
+| fenrirealm | Absolute Regression ch. 1 | Xvfb | pass on the second try (see the spinner below) |
+
+- Saved text is identical to what the desktop scraper saved for the same chapters. Valid XML, no hidden characters,
+  fenrirealm's hidden junk removed as usual. Headless was never needed.
+- Chrome 158 from Google's apt repo; the app's existing `ChromeDriverInstaller().Auto()` downloaded the matching
+  driver on Linux, so nothing had to be pinned.
+- Image (`webscrape-spike:s1`): 1.54 GB. Build ~1 minute, rebuilds seconds. One chapter per site took 7-8 s
+  including Chrome start.
+- Code: branch `spike/docker-chrome` (not merged). Dockerfile: .NET 10 SDK build stage, .NET 10 runtime stage plus
+  `google-chrome-stable`, `xvfb`, `xauth`; runs as the image's `app` user; `WEBSCRAPE_NOVELS_DIR=/data`; entrypoint
+  `xvfb-run -a dotnet WebScrape.dll`.
+
+What the real version needs (found by the spike):
+1. Run the container with `--init` (otherwise `xvfb-run` hangs waiting for Xvfb) and `--shm-size=2g` for Chrome.
+2. Use the image's existing `app` user (UID 1000 is already taken).
+3. Novels can't start Chrome at the same time: Program.cs runs one thread per novel, and on Linux both patch the same
+   chromedriver file ("Text file busy"), which crashes the app. Needs a lock around driver creation or one driver
+   copy per novel.
+4. Fenrirealm first shows a "Verifying access..." spinner in the chapter area. `ChapterWait` took it as a loaded
+   chapter and saved a 21-character stub. This affects the desktop too (fenrirealm hasn't run with the new waits
+   yet; the old fixed sleep hid it). Fix before the next fenrirealm run: a per-site "not ready" marker in the site
+   profile, with a test.
+5. A nearly empty chapter (the low-text warning) should stop the run instead of being saved.
+
+Follow-up: one run on Unraid itself to confirm, once there's a real image (phase 4).

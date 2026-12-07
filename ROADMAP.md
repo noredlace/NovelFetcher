@@ -23,7 +23,7 @@ ADR, pass or fail.
 | S2: Calibre from the container | Does `calibredb` in the image upload to the server, and how big does the image get? | [0006](docs/adr/0006-calibre-upload-from-container.md) | 0.5 session |
 | S3 (optional): Blazor run page | Run/Stop and a live log over the current scraper | [0007](docs/adr/0007-blazor-ui-and-project-split.md) | 0.5 session |
 
-S1 goes first because it's the riskiest. If it fails, phases 1-3 still happen on the desktop and Docker waits.
+S1 passed on 2026-12-06 (Chrome on Xvfb, both sites; details and follow-ups in ADR 0005). S2 next.
 
 ## Phase 1: configs out of code, layered site profiles
 
