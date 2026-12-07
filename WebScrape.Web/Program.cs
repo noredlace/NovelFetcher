@@ -1,79 +1,108 @@
 ﻿using SeleniumUndetectedChromeDriver;
 using WebScrape;
 
-// Usage:
-//   WebScrape                                              scrape new chapters for every enabled novel
-//   WebScrape build  <NovelIdentifier>                     rebuild all bucket EPUBs from saved chapters (no web requests)
-//   WebScrape upload <NovelIdentifier>                     retry volumes still queued for Calibre upload (no scraping)
-//   WebScrape import <NovelIdentifier> <folder> <urlPattern>
-//       one-time import of an old timestamped output folder; {n} in urlPattern = chapter number,
-//       e.g. "https://fenrirealm.com/series/the-genius-warrior-who-remembers-everything/{n}"
+// Commands and options: see CommandLine.Usage (WebScrape.Core/CommandLine.cs).
+
+var command = CommandLine.Parse(args);
+if (command is UsageError usage)
+{
+    Console.WriteLine(usage.Message);
+    Console.WriteLine();
+    Console.WriteLine(CommandLine.Usage);
+    return 1;
+}
 
 // All scraper/EPUB/upload progress goes through this; the program's own messages (usage, errors) stay plain console.
 var log = new ConsoleScrapeLog();
 
 // Novels: config/novels.json (stock, in the repo) plus novels/novels.json (local, optional), with site profiles applied.
-var novels = NovelCatalog.Load(log);
+var sites = SiteProfileSet.Load();
+var novels = NovelCatalog.LoadFrom(NovelCatalog.StockPath, NovelCatalog.LocalPath, sites, log);
 
-Novel FindNovel(string identifier) =>
-    novels.FirstOrDefault(n => n.NovelIdentifier == identifier)
-    ?? throw new ArgumentException($"No novel with NovelIdentifier '{identifier}' in {NovelCatalog.FileName}.");
-
-if (args.Length >= 2 && args[0] == "build")
+Novel? FindNovel(string identifier)
 {
-    var novel = FindNovel(args[1]);
-    var store = new NovelStore(novel.NovelIdentifier);
-    var state = store.LoadState();
-    if (state == null || state.Chapters.Count == 0) { Console.WriteLine($"No saved chapters for {novel.NovelIdentifier}."); return 1; }
-    EpubBuilder.BuildAllBuckets(novel, store, state, log);
-    return 0;
-}
-
-if (args.Length >= 2 && args[0] == "upload")
-{
-    var novel = FindNovel(args[1]);
-    var store = new NovelStore(novel.NovelIdentifier);
-    var state = store.LoadState();
-    if (state == null || state.PendingUploads.Count == 0) { Console.WriteLine($"Nothing queued for upload for {novel.NovelIdentifier}."); return 0; }
-    CalibreUploader.UploadPending(store, state, log.For(novel.NovelIdentifier));
-    return state.PendingUploads.Count == 0 ? 0 : 1;
-}
-
-if (args.Length >= 4 && args[0] == "import")
-{
-    var novel = FindNovel(args[1]);
-    var store = new NovelStore(novel.NovelIdentifier);
-    if (store.LoadState() != null) { Console.WriteLine($"{store.StatePath} already exists; not importing over existing progress."); return 1; }
-    var state = new NovelState { NovelIdentifier = novel.NovelIdentifier };
-    var count = store.ImportLegacyFolder(state, args[2], args[3], log);
-    store.SaveState(state);
-    Console.WriteLine($"Imported {count} chapter(s) into {store.NovelDirectory}; last chapter {state.LastChapterNumber} ({state.LastChapterUrl}).");
-    EpubBuilder.BuildAllBuckets(novel, store, state, log);
-    return 0;
-}
-
-if (args.Length > 0)
-{
-    Console.WriteLine("Unknown command. Run with no arguments to scrape, or: build <NovelIdentifier> | upload <NovelIdentifier> | import <NovelIdentifier> <folder> <urlPattern>");
-    return 1;
-}
-
-// Download (or reuse) the ChromeDriver matching the installed Chrome version.
-// Done once up front so the scraper threads don't race to download it.
-var driverExecutablePath = await new ChromeDriverInstaller().Auto();
-
-List<Thread> threads = new List<Thread>();
-
-foreach (var novel in novels)
-{
-    if (!novel.IsEnabled)
-    { continue; }
-
-    threads.Add(new Thread(obj =>
+    var novel = novels.FirstOrDefault(n => n.NovelIdentifier.Length > 0 && n.NovelIdentifier == identifier);
+    if (novel == null)
     {
-        // Novels run in parallel, so each gets its own ChromeDriver copy (the undetected driver patches the file it's
-        // given, and two novels patching/running the same file fails). An error in one novel is logged and doesn't
-        // take the others down.
+        Console.WriteLine($"No novel with NovelIdentifier '{identifier}' in {NovelCatalog.FileName}. Run `list` to see them.");
+    }
+    return novel;
+}
+
+switch (command)
+{
+    case ListCommand:
+    {
+        Console.Write(NovelStatus.Table(NovelStatus.For(novels, sites)));
+        return 0;
+    }
+
+    case BuildCommand build:
+    {
+        if (FindNovel(build.Novel) is not Novel novel) { return 1; }
+        var store = new NovelStore(novel.NovelIdentifier);
+        var state = store.LoadState();
+        if (state == null || state.Chapters.Count == 0) { Console.WriteLine($"No saved chapters for {novel.NovelIdentifier}."); return 1; }
+        EpubBuilder.BuildAllBuckets(novel, store, state, log);
+        return 0;
+    }
+
+    case UploadCommand upload:
+    {
+        if (FindNovel(upload.Novel) is not Novel novel) { return 1; }
+        var store = new NovelStore(novel.NovelIdentifier);
+        var state = store.LoadState();
+        if (state == null || state.PendingUploads.Count == 0) { Console.WriteLine($"Nothing queued for upload for {novel.NovelIdentifier}."); return 0; }
+        CalibreUploader.UploadPending(store, state, log.For(novel.NovelIdentifier));
+        return state.PendingUploads.Count == 0 ? 0 : 1;
+    }
+
+    case ImportCommand import:
+    {
+        if (FindNovel(import.Novel) is not Novel novel) { return 1; }
+        var store = new NovelStore(novel.NovelIdentifier);
+        if (store.LoadState() != null) { Console.WriteLine($"{store.StatePath} already exists; not importing over existing progress."); return 1; }
+        var state = new NovelState { NovelIdentifier = novel.NovelIdentifier };
+        var count = store.ImportLegacyFolder(state, import.Folder, import.UrlPattern, log);
+        store.SaveState(state);
+        Console.WriteLine($"Imported {count} chapter(s) into {store.NovelDirectory}; last chapter {state.LastChapterNumber} ({state.LastChapterUrl}).");
+        EpubBuilder.BuildAllBuckets(novel, store, state, log);
+        return 0;
+    }
+
+    case RunCommand run:
+    {
+        if (FindNovel(run.Novel) is not Novel novel) { return 1; }
+        run.ApplyTo(novel);
+        if (!novel.IsEnabled) { log.Info(novel.NovelIdentifier, "Not enabled in the novel list; running it because it was asked for by name."); }
+        await Scrape(new[] { novel });
+        return 0;
+    }
+
+    default: // ScrapeEnabledCommand
+    {
+        await Scrape(novels.Where(n => n.IsEnabled).ToList());
+        return 0;
+    }
+}
+
+// Catch up the given novels in parallel.
+async Task Scrape(IReadOnlyList<Novel> toRun)
+{
+    if (toRun.Count == 0)
+    {
+        Console.WriteLine("No novels to run (none enabled). Use `run <Novel>` to run one anyway, or `list` to see them.");
+        return;
+    }
+
+    // Download (or reuse) the ChromeDriver matching the installed Chrome version.
+    // Done once up front so the scraper threads don't race to download it.
+    var driverExecutablePath = await new ChromeDriverInstaller().Auto();
+
+    var threads = toRun.Select(novel => new Thread(() =>
+    {
+        // Each novel gets its own ChromeDriver copy (the undetected driver patches the file it's given, and two novels
+        // patching/running the same file fails). An error in one novel is logged and doesn't take the others down.
         try
         {
             novel.ScrapeWebNovel(ChromeDriverCopies.ForNovel(driverExecutablePath, novel.NovelIdentifier), log);
@@ -82,17 +111,8 @@ foreach (var novel in novels)
         {
             log.Stop(novel.NovelIdentifier, $"unexpected error: {ex}");
         }
-    }));
-}
+    })).ToList();
 
-foreach (Thread thread in threads)
-{
-    thread.Start();
+    foreach (var thread in threads) { thread.Start(); }
+    foreach (var thread in threads) { thread.Join(); }
 }
-
-foreach (Thread thread in threads)
-{
-    thread.Join();
-}
-
-return 0;

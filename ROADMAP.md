@@ -45,8 +45,12 @@ commit. Design in [0003](docs/adr/0003-site-profiles-with-overrides.md).
 
 ## Phase 2: commands
 
-- `run <NovelIdentifier>`: catch up one novel whether it's enabled or not.
-- `list`: each novel with last chapter, last run, pending uploads, site and profile mode.
+Done 2026-12-07.
+
+- `run <NovelIdentifier> [--max N] [--no-upload]`: catch up one novel whether it's enabled or not; the options apply to
+  that run only.
+- `list`: each novel with enabled, site (and active override), chapters, last chapter, last run, upload, pending
+  uploads.
 - Existing: `build <id>` (rebuild EPUBs, no web requests), `upload <id>`.
 - The UI's buttons call these, so they come first.
 
