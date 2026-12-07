@@ -13,6 +13,7 @@
 - Cover drawing uses System.Drawing (Windows-only). If the scraper ever runs on Unraid/Docker/Linux, it needs a cross-platform image library (new package; ask first).
 
 ## To check during upcoming runs
+- GitHub Actions test workflow hasn't run on GitHub yet (added 2026-12-06; needs a push). Check the Actions tab after the first push.
 - New chapter waits: tested live on jadescrolls only (single chapter, resume + Next). Not yet run on fenrirealm (content swapped in place, heavy hidden junk) or over a multi-chapter run, so the politeness pause between chapters hasn't run live yet.
 - Magic Academy's Genius Blinker (jadescrolls): chapters 1-3 scraped (Next works). Still to check: whether chapter numbers restart in each of the site's volumes, and that `LockedSelector` stops the run at the first paid chapter (not tested on a live locked chapter yet).
 - The "up to date" path (Next disabled or missing on the newest chapter) hasn't been hit on a live site yet.
