@@ -15,11 +15,11 @@ if (!OperatingSystem.IsWindows())
     return 1;
 }
 
-NovelSiteCollection novelSiteCollection = new NovelSiteCollection();
+NovelCollection novelCollection = new NovelCollection();
 
-NovelSite FindNovel(string identifier) =>
-    novelSiteCollection.NovelSites.FirstOrDefault(n => n.NovelIdentifier == identifier)
-    ?? throw new ArgumentException($"No novel with NovelIdentifier '{identifier}' in NovelSiteCollection.");
+Novel FindNovel(string identifier) =>
+    novelCollection.Novels.FirstOrDefault(n => n.NovelIdentifier == identifier)
+    ?? throw new ArgumentException($"No novel with NovelIdentifier '{identifier}' in NovelCollection.");
 
 if (args.Length >= 2 && args[0] == "build")
 {
@@ -66,7 +66,7 @@ var driverExecutablePath = await new ChromeDriverInstaller().Auto();
 
 List<Thread> threads = new List<Thread>();
 
-foreach (var novel in novelSiteCollection.NovelSites)
+foreach (var novel in novelCollection.Novels)
 {
     if (!novel.IsEnabled)
     { continue; }

@@ -22,7 +22,7 @@ namespace WebScrape
         public static (int First, int Last) RangeOf(int bucket) => (bucket * BucketSize + 1, (bucket + 1) * BucketSize);
 
         /// <summary>Rebuild the given buckets; returns the paths of the EPUBs written.</summary>
-        public static List<string> BuildBuckets(NovelSite novel, NovelStore store, NovelState state, IEnumerable<int> buckets)
+        public static List<string> BuildBuckets(Novel novel, NovelStore store, NovelState state, IEnumerable<int> buckets)
         {
             var written = new List<string>();
             foreach (var bucket in buckets.Distinct().OrderBy(b => b))
@@ -33,12 +33,12 @@ namespace WebScrape
             return written;
         }
 
-        public static List<string> BuildAllBuckets(NovelSite novel, NovelStore store, NovelState state)
+        public static List<string> BuildAllBuckets(Novel novel, NovelStore store, NovelState state)
         {
             return BuildBuckets(novel, store, state, state.Chapters.Select(c => BucketOf(c.Number)));
         }
 
-        private static string? BuildBucket(NovelSite novel, NovelStore store, NovelState state, int bucket)
+        private static string? BuildBucket(Novel novel, NovelStore store, NovelState state, int bucket)
         {
             var (first, last) = RangeOf(bucket);
             var chapters = state.Chapters.Where(c => c.Number >= first && c.Number <= last).OrderBy(c => c.Number).ToList();

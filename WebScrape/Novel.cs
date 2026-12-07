@@ -4,7 +4,7 @@ using SeleniumUndetectedChromeDriver;
 
 namespace WebScrape
 {
-    public class NovelSite
+    public class Novel
     {
         /// <summary>
         /// Name of the epub File

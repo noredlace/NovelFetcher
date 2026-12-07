@@ -2,8 +2,8 @@
 
 Novel web scraper: walks a novel site chapter by chapter with undetected Chrome (Selenium), saves each new chapter, and builds 100-chapter "volume" EPUBs. See README.md for goals.
 
-- `WebScrape/NovelSiteCollection.cs` — hardcoded novel configs (URL, XPaths, Loop, flags)
-- `WebScrape/NovelSite.cs` — `ScrapeWebNovel()`: resumes from saved progress, scrapes only new chapters, cleans them
+- `WebScrape/NovelCollection.cs` — hardcoded novel configs (URL, XPaths, Loop, flags)
+- `WebScrape/Novel.cs` — `ScrapeWebNovel()`: resumes from saved progress, scrapes only new chapters, cleans them
 - `WebScrape/NovelStore.cs` — per-novel storage and progress (`state.json`), chapter number parsing, legacy import
 - `WebScrape/EpubBuilder.cs` — builds bucket EPUBs (title, author, cover, description, Calibre series metadata)
 - `WebScrape/CoverGenerator.cs` — draws the text cover (System.Drawing, Windows-only)
@@ -26,7 +26,7 @@ Novel web scraper: walks a novel site chapter by chapter with undetected Chrome 
 - Keep the existing throttling delays (5s before / 2s after each chapter) unless a change is approved.
 
 ## Code & config
-- `NovelSiteCollection.cs` is user data: add/edit entries when asked, never delete or "clean up" existing ones (including commented-out URLs).
+- `NovelCollection.cs` is user data: add/edit entries when asked, never delete or "clean up" existing ones (including commented-out URLs).
 - Long-term goal (not current focus): move novel configs out of code into JSON (e.g. `novel.json`) so updating a novel doesn't require a commit. Don't start this unless asked, but avoid changes that make it harder.
 - .NET 10 (upgraded from 7 on 2026-11-15, user-approved), C#, nullable enabled. Windows-only (cover drawing uses System.Drawing). No framework changes or new NuGet packages without asking.
 - ChromeDriver is not pinned: `Program.cs` calls `ChromeDriverInstaller().Auto()` (from Selenium.UndetectedChromeDriver) once at startup to fetch the driver matching installed Chrome. Don't re-add the `Selenium.WebDriver.ChromeDriver` package.
@@ -44,4 +44,4 @@ Novel web scraper: walks a novel site chapter by chapter with undetected Chrome 
 - Don't commit or push unless asked. `git` works through the Bash tool (it isn't on PowerShell's PATH); the user also uses Fork.
 
 ## Content cleaning
-`NovelSite.CleanBodyScript` removes elements hidden on the live page (anti-scraping junk text, aria-hidden, display:none, sr-only clipping), script/style tags, and `ExcludedSelectors`. `StripInvisibleChars` removes invisible watermark characters: zero-width chars, soft hyphens, and variation selectors (U+FE00-FE0F, U+E0000-E01EF). Fenrirealm hides more junk than real text (~125k junk chars vs ~30k real per chapter), so hidden-text volume alone is not a sign of a problem. It also embeds a binary watermark of U+E0100-E0102 characters (~4,500 per chapter) that browsers don't draw but Kobo e-readers show as boxes. When checking EPUBs, scan for any private-use or astral (surrogate-pair) characters, not just known ones.
+`Novel.CleanBodyScript` removes elements hidden on the live page (anti-scraping junk text, aria-hidden, display:none, sr-only clipping), script/style tags, and `ExcludedSelectors`. `StripInvisibleChars` removes invisible watermark characters: zero-width chars, soft hyphens, and variation selectors (U+FE00-FE0F, U+E0000-E01EF). Fenrirealm hides more junk than real text (~125k junk chars vs ~30k real per chapter), so hidden-text volume alone is not a sign of a problem. It also embeds a binary watermark of U+E0100-E0102 characters (~4,500 per chapter) that browsers don't draw but Kobo e-readers show as boxes. When checking EPUBs, scan for any private-use or astral (surrogate-pair) characters, not just known ones.

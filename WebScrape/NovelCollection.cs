@@ -1,14 +1,14 @@
 ﻿
 namespace WebScrape
 {
-    public class NovelSiteCollection
+    public class NovelCollection
     {
-        public List<NovelSite> NovelSites = new List<NovelSite>();
+        public List<Novel> Novels = new List<Novel>();
 
-        public NovelSiteCollection() 
+        public NovelCollection() 
         {
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "Reaper",
                 NovelName = "Reaper of the Drifting Moon",
@@ -23,7 +23,7 @@ namespace WebScrape
                 NextButtonXPath = "//div[@class='next-episode']//a"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "LoneSF",
                 NovelName = "The Lone SF Transmigrator in the Otherworld Forum",
@@ -59,7 +59,7 @@ namespace WebScrape
     }"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "MonstruousGenius",
                 NovelName = "I was mistaken as a monstruous genius",
@@ -74,7 +74,7 @@ namespace WebScrape
                 NextButtonXPath = "//div[@class=\"nav-next \"]//a"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "MonstruousGenius2",
                 NovelName = "I was mistaken as a monstruous genius",
@@ -89,7 +89,7 @@ namespace WebScrape
                 NextButtonXPath = "//div[@class='nav-next ']//a"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "AcademyWeaponReplicator",
                 NovelName = "Academy's Weapon Replicator",
@@ -104,7 +104,7 @@ namespace WebScrape
                 NextButtonXPath = "//a[text() = \"Next Chapter\"]"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "IronBloodSwordHound",
                 NovelName = "The return of the Iron Blood Sword Hound",
@@ -119,7 +119,7 @@ namespace WebScrape
                 NextButtonXPath = "//a[@class='button nextchap ']"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "RegressorsTale",
                 NovelName = "A Regressors Tale of Cultivation",
@@ -134,7 +134,7 @@ namespace WebScrape
                 NextButtonXPath = "//div[@class='flex flex-row gap-x-3 justify-center grow-0 px-4 py-3 rounded']/a"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "LightningIsTheOnlyWay",
                 NovelName = "Lightning Is the Only Way",
@@ -150,7 +150,7 @@ namespace WebScrape
                 NextButtonXPath = "//a[@class='button nextchap ']"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "ChroniclesOfTheHeavenlyDemon",
                 NovelName = "Chronicles of the Heavenly Demon",
@@ -165,7 +165,7 @@ namespace WebScrape
                 NextButtonXPath = "//a[@class='button nextchap ']"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "",
                 NovelName = "",
@@ -180,7 +180,7 @@ namespace WebScrape
                 NextButtonXPath = ""
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "Infinite Mage",
                 NovelName = "Infinite Mage",
@@ -195,7 +195,7 @@ namespace WebScrape
                 NextButtonXPath = "//div[@class='flex flex-row gap-x-3 justify-center grow-0 px-4 py-3 rounded']/a"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "MainCharRolePlayer",
                 NovelName = "Is It Bad That the Main Character’s a Roleplayer?",
@@ -210,7 +210,7 @@ namespace WebScrape
                 NextButtonXPath = "//div[@class='flex flex-row gap-x-3 justify-center grow-0 px-4 py-3 rounded']/a"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "AbsoluteRegression",
                 NovelName = "Absolute Regression",
@@ -239,7 +239,7 @@ namespace WebScrape
                 UploadToCalibre = true
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "The Youngest Son of the Eunhae Merchant",
                 NovelName = "The Youngest Son of the Eunhae Merchant",
@@ -254,7 +254,7 @@ namespace WebScrape
                 NextButtonXPath = "//div[@class='nav-next']//a"
             });
 
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "TheGeniusWarriorWhoRemembersEverything",
                 NovelName = "The Genius Warrior Who Remembers Everything",
@@ -277,7 +277,7 @@ namespace WebScrape
                 UploadToCalibre = true
             });
             
-            this.NovelSites.Add(new NovelSite
+            this.Novels.Add(new Novel
             {
                 NovelIdentifier = "30YearsSinceThePrologue",
                 NovelName = "30 Years Since the Prologue",
