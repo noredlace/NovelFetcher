@@ -2,8 +2,6 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
     "allow": [
-      "PowerShell(*scripts*calibre-upload.ps1*)",
-      "Bash(*scripts*calibre-upload.ps1*)",
       "Bash(*calibredb* list *)",
       "Bash(*calibredb* search *)",
       "Bash(*calibredb* show_metadata *)",
@@ -50,8 +48,11 @@
     ],
     "ask": [
       "Edit(.claude/settings.json)",
-      "Edit(scripts/calibre-upload.ps1)",
-      "Edit(.claude/skills/calibre/**)"
+      "Edit(WebScrape.Core/CalibreUploader.cs)",
+      "Edit(WebScrape.Core/Calibredb.cs)",
+      "Edit(.claude/skills/calibre/**)",
+      "Bash(*WebScrape* upload*)",
+      "PowerShell(*WebScrape* upload*)"
     ]
   }
 }
