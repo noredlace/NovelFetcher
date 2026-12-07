@@ -59,7 +59,9 @@ namespace WebScrape
 
             foreach (var chapter in chapters)
             {
-                epub.AddSection(chapter.Title, store.LoadChapterBody(chapter), hasCss ? "style.css" : null);
+                var body = store.LoadChapterBody(chapter);
+                WarnIfNotXml(novel, chapter, body);
+                epub.AddSection(chapter.Title, body, hasCss ? "style.css" : null);
             }
 
             // Description: how full the bucket is, so a partly filled "(501 - 600)" is clear in Calibre.
@@ -88,6 +90,22 @@ namespace WebScrape
 
             Console.WriteLine($"[{novel.NovelIdentifier}] Built {fileName}: {chapters.Count} chapter(s), {fullness}");
             return path;
+        }
+
+        /// <summary>
+        /// EPUB chapters are XHTML, which strict readers (Kobo's .epub renderer, epubcheck) parse as XML.
+        /// Novel.CleanChapterHtml fixes the HTML-isms we know about; this flags anything else so it gets noticed.
+        /// </summary>
+        private static void WarnIfNotXml(Novel novel, ChapterRecord chapter, string body)
+        {
+            try
+            {
+                System.Xml.Linq.XElement.Parse("<div>" + body + "</div>");
+            }
+            catch (System.Xml.XmlException ex)
+            {
+                Console.WriteLine($"[{novel.NovelIdentifier}] WARNING: chapter {chapter.Number} ({chapter.File}) isn't valid XML, strict e-readers may fail on it: {ex.Message}");
+            }
         }
 
         /// <summary>

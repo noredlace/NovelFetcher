@@ -121,6 +121,24 @@ namespace WebScrape
             return System.Text.RegularExpressions.Regex.Replace(html, pattern, "");
         }
 
+        /// <summary>
+        /// Everything done to chapter HTML when it's saved and again when it's loaded for an EPUB build:
+        /// strip invisible watermark chars, and make it valid XML. Chrome's innerHTML writes non-breaking
+        /// spaces as &amp;nbsp;, an HTML-only entity that XML parsers (Edge on .xhtml files, strict e-readers,
+        /// epubcheck) reject; &amp;#160; is the same character and is valid XML. It also writes void elements
+        /// unclosed (&lt;br&gt;), which XML reads as an open tag, so they're self-closed (&lt;br /&gt;).
+        /// </summary>
+        public static string CleanChapterHtml(string html)
+        {
+            html = StripInvisibleChars(html).Replace("&nbsp;", "&#160;");
+            return VoidElementRegex.Replace(html, m => $"<{m.Groups[1].Value}{m.Groups[2].Value.TrimEnd()} />");
+        }
+
+        // HTML void elements written as <br> or <img src="..."> (no closing slash); group 2 = attributes.
+        private static readonly Regex VoidElementRegex = new Regex(
+            @"<(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)\b((?:[^>""']|""[^""]*""|'[^']*')*?)\s*(?<!/)>",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         public string ReplaceInvalidChars(string filename)
         {
             return string.Join("-", filename.Split(Path.GetInvalidFileNameChars()));
@@ -284,7 +302,7 @@ namespace WebScrape
                         var body = driver.FindElement(By.XPath(BodyXPath));
                         var result = js.ExecuteScript(CleanBodyScript, body, combinedSelector) as IDictionary<string, object>
                             ?? throw new InvalidOperationException("The cleanup script returned nothing.");
-                        cleanHTML = StripInvisibleChars(result["html"] as string ?? "");
+                        cleanHTML = CleanChapterHtml(result["html"] as string ?? "");
                         var hiddenRemoved = Convert.ToInt32(result["hiddenRemoved"]);
                         var hiddenTextLength = Convert.ToInt32(result["hiddenTextLength"]);
                         var keptTextLength = Convert.ToInt32(result["keptTextLength"]);
