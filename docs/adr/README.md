@@ -15,7 +15,7 @@ settles it.
 | [0004](0004-public-repo-protected-master.md) | Public repo, master only through PRs with passing tests | Accepted |
 | [0005](0005-run-in-docker-on-unraid.md) | Run the scraper in Docker on Unraid | Accepted (S1 passed) |
 | [0006](0006-calibre-upload-from-container.md) | How to upload to Calibre from the container | Accepted (S2 passed) |
-| [0007](0007-blazor-ui-and-project-split.md) | Blazor web UI, split into Core and Web projects | Proposed |
+| [0007](0007-blazor-ui-and-project-split.md) | Blazor web UI, split into Core and Web projects | Accepted |
 | [0008](0008-image-publishing-and-updates.md) | Publish images to ghcr.io, Unraid pulls updates | Proposed |
 
 New record: copy [template.md](template.md) to the next number.
