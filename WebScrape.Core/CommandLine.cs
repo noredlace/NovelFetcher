@@ -7,21 +7,12 @@ namespace WebScrape
     public sealed record ScrapeEnabledCommand : Command;
 
     /// <summary>
-    /// `run &lt;NovelIdentifier&gt; [--max N] [--no-upload]`: catch up one novel, enabled or not. The options only change this
-    /// run (in memory); config/novels.json is never touched.
+    /// `run &lt;NovelIdentifier&gt; [--max N] [--no-upload]`: catch up one novel, enabled or not. The options only apply to
+    /// this run (RunOptions); config/novels.json and the loaded novel are never changed.
     /// </summary>
     public sealed record RunCommand(string Novel, int? MaxNewChapters, bool NoUpload) : Command
     {
-        /// <summary>Apply this run's options to the loaded novel (in memory only).</summary>
-        public void ApplyTo(Novel novel)
-        {
-            if (MaxNewChapters is int max)
-            {
-                novel.Loop = max;
-                novel.RunFirstChapterOnly = false; // --max decides how many chapters this time
-            }
-            if (NoUpload) { novel.UploadToCalibre = false; }
-        }
+        public RunOptions Options => new(MaxNewChapters, NoUpload);
     }
 
     public sealed record ListCommand : Command;

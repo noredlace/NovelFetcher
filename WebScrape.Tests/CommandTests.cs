@@ -57,23 +57,39 @@ public class CommandLineTests
     }
 
     [Fact]
-    public void RunOptions_ChangeOnlyThisRun_InMemory()
+    public void RunOptions_ApplyToACopy_NeverTheLoadedNovel()
     {
         var novel = new Novel { NovelIdentifier = "GW", Loop = 500, RunFirstChapterOnly = true, UploadToCalibre = true };
-        new RunCommand("GW", 10, NoUpload: true).ApplyTo(novel);
-        Assert.Equal(10, novel.Loop);
-        Assert.False(novel.RunFirstChapterOnly); // --max decides how many
-        Assert.False(novel.UploadToCalibre);
+        var copy = new RunCommand("GW", 10, NoUpload: true).Options.ApplyTo(novel);
+
+        Assert.NotSame(novel, copy);
+        Assert.Equal(10, copy.Loop);
+        Assert.False(copy.RunFirstChapterOnly); // --max decides how many
+        Assert.False(copy.UploadToCalibre);
+        Assert.Equal(500, novel.Loop);          // the loaded novel is unchanged
+        Assert.True(novel.RunFirstChapterOnly);
+        Assert.True(novel.UploadToCalibre);
     }
 
     [Fact]
     public void RunWithoutOptions_KeepsTheNovelsSettings()
     {
         var novel = new Novel { NovelIdentifier = "GW", Loop = 500, RunFirstChapterOnly = true, UploadToCalibre = true };
-        new RunCommand("GW", null, false).ApplyTo(novel);
-        Assert.Equal(500, novel.Loop);
-        Assert.True(novel.RunFirstChapterOnly);
-        Assert.True(novel.UploadToCalibre);
+        var copy = new RunCommand("GW", null, false).Options.ApplyTo(novel);
+        Assert.Equal(500, copy.Loop);
+        Assert.True(copy.RunFirstChapterOnly);
+        Assert.True(copy.UploadToCalibre);
+    }
+
+    [Fact]
+    public void NovelCopy_DoesNotShareLists()
+    {
+        var novel = new Novel { NovelIdentifier = "GW", ExcludedSelectors = new[] { ".ads" }, Notes = new List<string> { "a" } };
+        var copy = novel.Copy();
+        copy.ExcludedSelectors[0] = ".changed";
+        copy.Notes.Add("b");
+        Assert.Equal(".ads", novel.ExcludedSelectors[0]);
+        Assert.Single(novel.Notes);
     }
 }
 
@@ -118,6 +134,21 @@ public class NovelStatusTests : IDisposable
         Assert.Equal(new[] { "GW", "New" }, rows.Select(r => r.Novel));
         Assert.Equal(new NovelStatus("GW", false, "Fenrirealm", 511, 511, new DateTime(2026, 12, 6, 23, 8, 0), true, 1), rows[0]);
         Assert.Equal(new NovelStatus("New", true, "-", 0, 0, null, false, 0), rows[1]);
+    }
+
+    [Fact]
+    public void ShowsTheLastResult()
+    {
+        new FileRunHistory(_root).SaveResult(new RunResult
+        {
+            Novel = "GB", Kind = JobKind.Run, Outcome = RunOutcome.Stopped, Reason = "chapter 503 is locked",
+            ChaptersSaved = 2, FirstChapter = 501, LastChapter = 502,
+        });
+        var rows = NovelStatus.For(new[] { new Novel { NovelIdentifier = "GB" }, new Novel { NovelIdentifier = "New" } }, Sites(), _root);
+
+        Assert.Equal("run: Stopped: chapter 503 is locked, saved 2 chapter(s) (501-502)", rows[0].LastResult);
+        Assert.Equal("", rows[1].LastResult);
+        Assert.Contains("run: Stopped: chapter 503", NovelStatus.Table(rows));
     }
 
     [Fact]

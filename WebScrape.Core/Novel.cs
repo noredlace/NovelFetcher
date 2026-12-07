@@ -175,11 +175,43 @@ namespace WebScrape
         //    catch (Exception ex) { }
         //}
 
-        // The log for the run in progress (set by ScrapeWebNovel; each novel runs on its own thread with its own Novel).
+        // The run in progress (set by ScrapeWebNovel). Each job works on its own copy of the novel (RunOptions.ApplyTo),
+        // so these are never shared between runs.
         private IScrapeLog _log = new ConsoleScrapeLog();
+        private CancellationToken _cancel;
+        private RunOutcome _outcome;
+        private string _reason = "";
         private void Log(string message) => _log.Info(NovelIdentifier, message);
         private void Warn(string message) => _log.Warn(NovelIdentifier, message);
-        private void Stop(string message) => _log.Stop(NovelIdentifier, message);
+        /// <summary>Log why the run stops here; it also becomes the run's result.</summary>
+        private void Stop(string message)
+        {
+            _outcome = RunOutcome.Stopped;
+            _reason = message;
+            _log.Stop(NovelIdentifier, message);
+        }
+        private void UpToDate(string message)
+        {
+            _outcome = RunOutcome.UpToDate;
+            Log(message);
+        }
+        /// <summary>True when Stop was asked for; logs it once and makes the run's result Cancelled.</summary>
+        private bool Cancelled()
+        {
+            if (!_cancel.IsCancellationRequested) { return false; }
+            if (_outcome != RunOutcome.Cancelled) { Log("Stop requested; ending the run after the last saved chapter."); }
+            _outcome = RunOutcome.Cancelled;
+            return true;
+        }
+
+        /// <summary>A separate copy of this novel's settings (for one job; the loaded list stays as it is).</summary>
+        public Novel Copy()
+        {
+            var copy = (Novel)MemberwiseClone();
+            copy.ExcludedSelectors = (string[])ExcludedSelectors.Clone();
+            copy.Notes = new List<string>(Notes);
+            return copy;
+        }
 
         /// <summary>
         /// Scrape new chapters only, resuming from novels/&lt;NovelIdentifier&gt;/state.json, then rebuild the
@@ -190,14 +222,21 @@ namespace WebScrape
         /// - Loop is the maximum number of NEW chapters per run (a safety cap).
         /// - state.json is saved after every chapter, so a crash resumes where it stopped.
         /// - Any error reading a chapter stops the run (instead of skipping it), so there are no gaps.
+        /// - Cancelling stops after the chapter in progress has been saved; changed volumes are still built, but not
+        ///   uploaded (they stay queued).
+        /// Returns how the run ended (Started/Finished are filled in by the RunService).
         /// </summary>
-        public void ScrapeWebNovel(string driverExecutablePath, IScrapeLog log)
+        public RunResult ScrapeWebNovel(string driverExecutablePath, IScrapeLog log, CancellationToken cancel = default)
         {
             _log = log;
+            _cancel = cancel;
+            _outcome = RunOutcome.LimitReached;
+            _reason = "";
             var store = new NovelStore(NovelIdentifier);
             var state = store.LoadState() ?? new NovelState { NovelIdentifier = NovelIdentifier };
 
-            var newChapterNumbers = ScrapeNewChapters(store, state, driverExecutablePath);
+            var newChapterNumbers = Cancelled() ? new List<int>() : ScrapeNewChapters(store, state, driverExecutablePath);
+            var built = new List<string>();
 
             if (newChapterNumbers.Count == 0)
             {
@@ -206,7 +245,7 @@ namespace WebScrape
             else
             {
                 Log($"Saved {newChapterNumbers.Count} new chapter(s): {newChapterNumbers.Min()} - {newChapterNumbers.Max()}.");
-                var built = EpubBuilder.BuildBuckets(this, store, state, newChapterNumbers.Select(EpubBuilder.BucketOf), log);
+                built = EpubBuilder.BuildBuckets(this, store, state, newChapterNumbers.Select(EpubBuilder.BucketOf), log);
                 if (UploadToCalibre)
                 {
                     foreach (var name in built.Select(Path.GetFileName).OfType<string>())
@@ -218,10 +257,28 @@ namespace WebScrape
             }
 
             // Also retries uploads that failed on an earlier run, even when there are no new chapters.
-            if (UploadToCalibre)
+            // A cancelled run skips it; the volumes stay queued for the next run or `upload`.
+            if (UploadToCalibre && !Cancelled())
             {
                 CalibreUploader.UploadPending(store, state, Log);
             }
+            else if (UploadToCalibre && state.PendingUploads.Count > 0)
+            {
+                Log($"Upload skipped (stopped); {state.PendingUploads.Count} volume(s) stay queued.");
+            }
+
+            return new RunResult
+            {
+                Novel = NovelIdentifier,
+                Kind = JobKind.Run,
+                Outcome = _outcome,
+                Reason = _reason,
+                ChaptersSaved = newChapterNumbers.Count,
+                FirstChapter = newChapterNumbers.Count > 0 ? newChapterNumbers.Min() : null,
+                LastChapter = newChapterNumbers.Count > 0 ? newChapterNumbers.Max() : null,
+                VolumesBuilt = built.Count,
+                PendingUploads = state.PendingUploads.Count,
+            };
         }
 
         /// <summary>Scrape new chapters (see ScrapeWebNovel); returns the chapter numbers saved this run.</summary>
@@ -261,7 +318,8 @@ namespace WebScrape
 
                     previousNumber = state.LastChapterNumber;
                     previousPage = resume.Snapshot;
-                    if (!ClickNext(driver, js)) { Log("Up to date: no Next button after the last saved chapter."); return newChapterNumbers; }
+                    if (Cancelled()) { return newChapterNumbers; }
+                    if (!ClickNext(driver, js)) { UpToDate("Up to date: no Next button after the last saved chapter."); return newChapterNumbers; }
                 }
                 else
                 {
@@ -281,7 +339,7 @@ namespace WebScrape
                     if (wait.Outcome == WaitOutcome.Unchanged)
                     {
                         // Next didn't load anything new (e.g. it's disabled on the newest chapter).
-                        Log(newChapterNumbers.Count == 0
+                        UpToDate(newChapterNumbers.Count == 0
                             ? $"Up to date: Next didn't lead to a newer chapter than {previousNumber}."
                             : $"Reached the newest available chapter ({previousNumber}).");
                         break;
@@ -349,15 +407,20 @@ namespace WebScrape
                     // Stop before clicking Next on the last chapter, so we don't load a page we won't scrape
                     if (RunFirstChapterOnly || newChapterNumbers.Count >= Loop)
                     {
-                        break;
+                        break; // LimitReached (the default outcome)
                     }
 
                     // Politeness pause between chapters (random 1.5-3s; user-approved 2026-12-06, was a fixed 5s + 2s).
-                    Thread.Sleep(ChapterWait.PolitenessDelay(Random.Shared));
+                    // Stop ends the pause early; the chapter above is already saved.
+                    if (!ChapterWait.Pause(ChapterWait.PolitenessDelay(Random.Shared), _cancel) || Cancelled())
+                    {
+                        Cancelled();
+                        break;
+                    }
 
                     if (!ClickNext(driver, js))
                     {
-                        Log($"No Next button after chapter {number}; that's the newest available chapter.");
+                        UpToDate($"No Next button after chapter {number}; that's the newest available chapter.");
                         break;
                     }
                 }

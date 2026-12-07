@@ -1,4 +1,3 @@
-﻿using SeleniumUndetectedChromeDriver;
 using WebScrape;
 
 // Commands and options: see CommandLine.Usage (WebScrape.Core/CommandLine.cs).
@@ -18,6 +17,21 @@ var log = new ConsoleScrapeLog();
 // Novels: config/novels.json (stock, in the repo) plus novels/novels.json (local, optional), with site profiles applied.
 var sites = SiteProfileSet.Load();
 var novels = NovelCatalog.LoadFrom(NovelCatalog.StockPath, NovelCatalog.LocalPath, sites, log);
+
+// Runs, rebuilds and uploads go through the run service (ADR 0009): one job per novel, a result in
+// novels/<id>/last-run.json and a log in novels/<id>/logs/ for each.
+var service = new RunService(new NovelJobRunner(), new FileRunHistory(NovelStore.RootDirectory), echo: log);
+
+// Ctrl+C: the first press asks running jobs to stop after the chapter in progress; a second press quits right away.
+var stopping = false;
+Console.CancelKeyPress += (_, e) =>
+{
+    if (stopping || service.ActiveJobs.Count == 0) { return; }
+    stopping = true;
+    e.Cancel = true;
+    Console.WriteLine("Stopping after the chapter in progress (Ctrl+C again to quit now)...");
+    service.StopAll();
+};
 
 Novel? FindNovel(string identifier)
 {
@@ -40,21 +54,15 @@ switch (command)
     case BuildCommand build:
     {
         if (FindNovel(build.Novel) is not Novel novel) { return 1; }
-        var store = new NovelStore(novel.NovelIdentifier);
-        var state = store.LoadState();
-        if (state == null || state.Chapters.Count == 0) { Console.WriteLine($"No saved chapters for {novel.NovelIdentifier}."); return 1; }
-        EpubBuilder.BuildAllBuckets(novel, store, state, log);
-        return 0;
+        var results = await RunJobs(new[] { novel }, JobKind.Build, RunOptions.None);
+        return results.All(r => r.Outcome == RunOutcome.Done) ? 0 : 1;
     }
 
     case UploadCommand upload:
     {
         if (FindNovel(upload.Novel) is not Novel novel) { return 1; }
-        var store = new NovelStore(novel.NovelIdentifier);
-        var state = store.LoadState();
-        if (state == null || state.PendingUploads.Count == 0) { Console.WriteLine($"Nothing queued for upload for {novel.NovelIdentifier}."); return 0; }
-        CalibreUploader.UploadPending(store, state, log.For(novel.NovelIdentifier), upload.DryRun);
-        return upload.DryRun || state.PendingUploads.Count == 0 ? 0 : 1;
+        var results = await RunJobs(new[] { novel }, JobKind.Upload, new RunOptions(DryRun: upload.DryRun));
+        return results.All(r => r.Outcome == RunOutcome.Done) ? 0 : 1;
     }
 
     case UploadFileCommand uploadFile:
@@ -79,46 +87,34 @@ switch (command)
     case RunCommand run:
     {
         if (FindNovel(run.Novel) is not Novel novel) { return 1; }
-        run.ApplyTo(novel);
         if (!novel.IsEnabled) { log.Info(novel.NovelIdentifier, "Not enabled in the novel list; running it because it was asked for by name."); }
-        await Scrape(new[] { novel });
-        return 0;
+        var results = await RunJobs(new[] { novel }, JobKind.Run, run.Options);
+        return results.Any(r => r.Outcome == RunOutcome.Failed) ? 1 : 0;
     }
 
     default: // ScrapeEnabledCommand
     {
-        await Scrape(novels.Where(n => n.IsEnabled).ToList());
-        return 0;
+        var enabled = novels.Where(n => n.IsEnabled).ToList();
+        if (enabled.Count == 0)
+        {
+            Console.WriteLine("No novels to run (none enabled). Use `run <Novel>` to run one anyway, or `list` to see them.");
+            return 0;
+        }
+        var results = await RunJobs(enabled, JobKind.Run, RunOptions.None);
+        return results.Any(r => r.Outcome == RunOutcome.Failed) ? 1 : 0;
     }
 }
 
-// Catch up the given novels in parallel.
-async Task Scrape(IReadOnlyList<Novel> toRun)
+// Start one job per novel (in parallel) and wait for all of them. A novel that can't start counts as Failed.
+async Task<IReadOnlyList<RunResult>> RunJobs(IReadOnlyList<Novel> toRun, JobKind kind, RunOptions options)
 {
-    if (toRun.Count == 0)
+    var jobs = new List<Task<RunResult>>();
+    foreach (var novel in toRun)
     {
-        Console.WriteLine("No novels to run (none enabled). Use `run <Novel>` to run one anyway, or `list` to see them.");
-        return;
+        var job = service.TryStart(novel, kind, options, out var refusal);
+        if (job != null) { jobs.Add(job.Completion); continue; }
+        log.Stop(novel.NovelIdentifier, refusal ?? "couldn't start");
+        jobs.Add(Task.FromResult(new RunResult { Novel = novel.NovelIdentifier, Kind = kind, Outcome = RunOutcome.Failed, Reason = refusal ?? "" }));
     }
-
-    // Download (or reuse) the ChromeDriver matching the installed Chrome version.
-    // Done once up front so the scraper threads don't race to download it.
-    var driverExecutablePath = await new ChromeDriverInstaller().Auto();
-
-    var threads = toRun.Select(novel => new Thread(() =>
-    {
-        // Each novel gets its own ChromeDriver copy (the undetected driver patches the file it's given, and two novels
-        // patching/running the same file fails). An error in one novel is logged and doesn't take the others down.
-        try
-        {
-            novel.ScrapeWebNovel(ChromeDriverCopies.ForNovel(driverExecutablePath, novel.NovelIdentifier), log);
-        }
-        catch (Exception ex)
-        {
-            log.Stop(novel.NovelIdentifier, $"unexpected error: {ex}");
-        }
-    })).ToList();
-
-    foreach (var thread in threads) { thread.Start(); }
-    foreach (var thread in threads) { thread.Join(); }
+    return await Task.WhenAll(jobs);
 }

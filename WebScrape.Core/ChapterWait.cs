@@ -85,6 +85,9 @@ namespace WebScrape
         /// <summary>Politeness pause between chapters: random 1.5-3s, so requests don't come at a fixed bot-like rhythm.</summary>
         public static TimeSpan PolitenessDelay(Random random) => TimeSpan.FromMilliseconds(1500 + random.Next(0, 1501));
 
+        /// <summary>Wait for `delay`, or less if `cancel` fires. True if the full delay passed.</summary>
+        public static bool Pause(TimeSpan delay, CancellationToken cancel) => !cancel.WaitHandle.WaitOne(delay);
+
         /// <summary>
         /// JavaScript that reads the page in one call, without Selenium's implicit wait: returns null until the
         /// document is complete, both XPaths match, and no loading placeholder is showing in the body;
