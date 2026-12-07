@@ -12,7 +12,7 @@ Projects: `WebScrape.Core` (all the logic, a class library), `WebScrape.Web` (th
 - `WebScrape.Core/CoverGenerator.cs` — draws the text cover with SkiaSharp + embedded DejaVu fonts (`WebScrape.Core/Fonts/`), so it works on Linux/Docker too
 - `WebScrape.Core/ScrapeLog.cs` — run logging: `IScrapeLog` with `LogLine` (time, novel, Info/Warning/Stopped, message). Core never writes to the console itself; `ConsoleScrapeLog` prints the familiar `[Novel] WARNING: ...` format, `CollectingScrapeLog` keeps lines (tests, later the UI). Pass the log in; don't add `Console.WriteLine` to Core.
 - `WebScrape.Core/CalibreUploader.cs` — runs `scripts/calibre-upload.ps1` (via `pwsh`) for volumes queued in `state.json` `PendingUploads`
-- `WebScrape.Web/Program.cs` — the program (output `WebScrape.dll`; run with `dotnet run --project WebScrape.Web`). Commands: no args = scrape enabled novels; `build <NovelIdentifier>` = rebuild all EPUBs from saved chapters (no web requests, no upload); `upload <NovelIdentifier>` = retry queued uploads (no scraping); `import <NovelIdentifier> <folder> <urlPattern>` = one-time import of an old timestamped output folder
+- `WebScrape.Web/Program.cs` — the program (output `WebScrape.dll`; run with `dotnet run --project WebScrape.Web -- <command>`). Commands are parsed by `WebScrape.Core/CommandLine.cs` (usage text there): no args = catch up every enabled novel; `run <Novel> [--max N] [--no-upload]` = catch up one novel, enabled or not (options apply to that run only, in memory); `list` = table of every novel (enabled, site + override, chapters, last run, upload, pending; reads only, creates no folders; `NovelStatus.cs`); `build <Novel>` = rebuild all EPUBs from saved chapters (no web requests, no upload); `upload <Novel>` = retry queued uploads; `import <Novel> <folder> <urlPattern>` = one-time import of an old timestamped output folder
 
 ## Output layout (`novels/`, git-ignored, at the repo root)
 - `novels/<NovelIdentifier>/state.json` — last chapter number/URL/title and the list of saved chapters. Saved after every chapter, so a crashed run resumes where it stopped.
@@ -24,7 +24,7 @@ Projects: `WebScrape.Core` (all the logic, a class library), `WebScrape.Web` (th
 
 ## Running the scraper
 - Ask before running the app. It launches real Chrome and hits live sites; full runs can be 1000+ requests.
-- To verify a change, run a single novel with `RunFirstChapterOnly = true`. No full loops unless asked.
+- To verify a change, use `run <Novel> --max 1 --no-upload` (one chapter, no Calibre), with `WEBSCRAPE_NOVELS_DIR` pointing at a scratch folder so real progress isn't touched. No temporary edits to `config/novels.json` for tests. No full loops unless asked.
 - Don't toggle `IsEnabled` on novels without asking; which novels are active is the user's call.
 - Don't add or tune site-protection bypasses (FlareSolverr, undetected-driver settings, CAPTCHA handling) unless asked.
 - Keep the throttling: after Next, `ChapterWait` polls until a different chapter has loaded (title + body fingerprint, stable for two reads, 30s timeout), then a random 1.5-3s politeness pause between chapters (user-approved 2026-12-06; was a fixed 5s + 2s). Don't shorten or remove the pause without asking.

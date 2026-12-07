@@ -19,13 +19,17 @@ that can be uploaded to my self-hosted Calibre server.
 ## Running it
 
 ```
-dotnet run --project WebScrape.Web                       # scrape every enabled novel
-dotnet run --project WebScrape.Web -- build <Novel>      # rebuild all EPUBs from saved chapters (no web requests)
-dotnet run --project WebScrape.Web -- upload <Novel>     # retry Calibre uploads that failed
+dotnet run --project WebScrape.Web                                  # catch up every enabled novel
+dotnet run --project WebScrape.Web -- run <Novel>                   # catch up one novel, enabled or not
+dotnet run --project WebScrape.Web -- run <Novel> --max 10 --no-upload   # at most 10 new chapters, no Calibre
+dotnet run --project WebScrape.Web -- list                          # every novel: enabled, site, chapters, last run
+dotnet run --project WebScrape.Web -- build <Novel>                 # rebuild all EPUBs from saved chapters (no web requests)
+dotnet run --project WebScrape.Web -- upload <Novel>                # retry Calibre uploads that failed
 dotnet run --project WebScrape.Web -- import <Novel> <folder> <urlPattern>   # one-time import of an old output folder
 ```
 
-`<Novel>` is the novel's `NovelIdentifier`.
+`<Novel>` is the novel's `NovelIdentifier`. `--max` and `--no-upload` only change that one run; the novel list isn't
+edited. Set `WEBSCRAPE_NOVELS_DIR` to use a different data folder (handy for a test run).
 
 A run stops by itself at the newest chapter, at a paid/locked chapter, or if something looks wrong (missing title,
 chapter numbers going backwards). Everything saved up to that point is kept.

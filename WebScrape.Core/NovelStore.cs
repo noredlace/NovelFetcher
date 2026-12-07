@@ -85,6 +85,16 @@ namespace WebScrape
             return JsonConvert.DeserializeObject<NovelState>(File.ReadAllText(StatePath));
         }
 
+        /// <summary>
+        /// A novel's saved progress without creating anything (the constructor creates the novel's folders, which
+        /// `list` mustn't do for novels that never ran). Null if it has no state.json yet.
+        /// </summary>
+        public static NovelState? ReadState(string novelsRoot, string novelIdentifier)
+        {
+            var path = Path.Combine(novelsRoot, novelIdentifier, "state.json");
+            return File.Exists(path) ? JsonConvert.DeserializeObject<NovelState>(File.ReadAllText(path)) : null;
+        }
+
         /// <summary>Write state.json atomically (temp file + replace) so a crash can't leave it half-written.</summary>
         public void SaveState(NovelState state)
         {
