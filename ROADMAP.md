@@ -60,6 +60,10 @@ Done 2026-12-07.
 [0007](docs/adr/0007-blazor-ui-and-project-split.md). Served by the app; PC and home network only, no login (remote
 access via VPN). Plain Bootstrap.
 
+- 3a, before any page: a run service in Core ([0009](docs/adr/0009-run-service.md)). One job (run, rebuild or
+  upload) per novel at a time, Stop between chapters, a result for each run (up to date, stopped with the reason,
+  failed), and a log file per run. The CLI moves onto it first.
+
 - Novel list with status (idle / running / stopped with the reason, e.g. login wall or layout change), last run,
   next scheduled run; Run, Rebuild EPUBs and Upload pending buttons. Failed runs show here, no notifications.
 - Add/edit novel: name, author, summary, first-chapter URL, site, Loop, Calibre upload toggle, schedule on/off.
@@ -93,5 +97,9 @@ Depends on S1 and S2. [0005](docs/adr/0005-run-in-docker-on-unraid.md), [0006](d
 - Per-novel schedules: later, if needed.
 
 ## Open questions
+
+- SQLite instead of JSON for the local novel list, site overrides and run history: once the UI can edit novels and
+  site overrides, so hand-editing isn't needed. Stock config stays JSON in the repo. See
+  [0009](docs/adr/0009-run-service.md) (Storage).
 
 - Stable releases (version tags, a stable image tag) or just `latest`? Can wait until it's running.
