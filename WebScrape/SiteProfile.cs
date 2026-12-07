@@ -6,6 +6,7 @@ namespace WebScrape
         /// <summary>No shared profile: the novel sets its own XPaths.</summary>
         None,
         Fenrirealm,
+        JadeScrolls,
     }
 
     /// <summary>
@@ -44,6 +45,15 @@ namespace WebScrape
                 },
             },
 
+            // Client-rendered (Next.js). Chapter text only exists after the page's JavaScript runs.
+            [Site.JadeScrolls] = new SiteProfile
+            {
+                TitleXPath = "//div[@class='chp-header']", // "Chapter N" (h3.chpt-counter) + name (h1.chpt-title)
+                BodyXPath = "//div[contains(@class,'novel-reader-content')]",
+                // Three buttons share id chpt_next_btn; the floating arrow may only turn pages in page mode, so use the labelled one.
+                NextButtonXPath = "//button[@id='chpt_next_btn'][.//span[normalize-space()='Next chapter']][not(@disabled)]",
+                LockedSelector = ".LockedContent, .loC-wrapper", // paid chapters show a 100-char teaser + buy box
+            },
         };
     }
 }

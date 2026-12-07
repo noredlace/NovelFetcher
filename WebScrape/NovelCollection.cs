@@ -269,6 +269,38 @@ namespace WebScrape
                 UploadToCalibre = true
             });
 
+            this.Novels.Add(new Novel
+            {
+                NovelIdentifier = "MagicAcademysGeniusBlinker",
+                NovelName = "Magic Academy's Genius Blinker",
+                Author = "Eunmilhi",
+                // Chapter list: https://jadescrolls.com/novel/magic-academys-genius-blinker?tab=2&sort=desc
+                URL = "https://jadescrolls.com/novel/magic-academys-genius-blinker/prologue",
+                IsEnabled = true,
+                RunFirstChapterOnly = true,
+                Loop = 1000,
+                Site = Site.JadeScrolls,
+                StartingChapterNumber = 1, // the site numbers the prologue "Chapter 1 Prologue"
+                UploadToCalibre = false,
+                Summary = @"A character with extreme difficulty and the worst performance, Baek Yu-Seol was considered tr*sh in the game because he couldn’t use magic in a fantasy world where everyone else could.
+
+However…
+
+[Due to the wrong ending, 90% of Aether World has been destroyed.]
+
+[Please reach the ‘True Ending.’]
+
+Suddenly, those words echoed in my mind before I was transmigrated to the Aether World.
+
+[You can use the skill ‘Flash’.]
+
+“Why did I possess this character?”
+
+Flash was the only magic skill I was given.
+
+Surviving in Stella Academy where many genius mages ran rampant, I became the notorious Flash Mage."
+            });
+
             foreach (var novel in this.Novels)
             {
                 novel.ApplySiteProfile();

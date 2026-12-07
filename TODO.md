@@ -18,12 +18,14 @@ The fixed waits (5s before reading, 2s after saving) add ~1 hour to a 500-chapte
 - Cover drawing uses System.Drawing (Windows-only). If the scraper ever runs on Unraid/Docker/Linux, it needs a cross-platform image library (new package; ask first).
 
 ## To check during upcoming runs
+- Magic Academy's Genius Blinker (jadescrolls): chapters 1-3 scraped (Next works). Still to check: whether chapter numbers restart in each of the site's volumes, and that `LockedSelector` stops the run at the first paid chapter (not tested on a live locked chapter yet).
 - The "up to date" path (Next disabled or missing on the newest chapter) hasn't been hit on a live site yet.
 - The low-visible-text warning (`keptTextLength < 500`) hasn't been triggered yet.
 
 ## Done
 - 2026-12-06: Renamed `NovelSite` to `Novel` and `NovelSiteCollection` to `NovelCollection` (files too).
-- 2026-12-06: Site profiles. `SiteProfile.cs` holds shared XPaths/selectors per site (`Site.Fenrirealm`); the 3 fenrirealm novels now just set `Site`. Their values were moved unchanged; checked with a build, not a live run.
+- 2026-12-06: Site profiles. `SiteProfile.cs` holds shared XPaths/selectors per site (`Site.Fenrirealm`, `Site.JadeScrolls`); the 3 fenrirealm novels and Genius Blinker now just set `Site`. Tested with a Genius Blinker single-chapter run (chapter 3). Fenrirealm novels weren't re-run; their values were moved unchanged.
+- 2026-12-06: Added Magic Academy's Genius Blinker (jadescrolls.com, client-rendered Next.js site). New `LockedSelector` setting stops a run before saving a paywalled chapter, new `Summary` setting goes into each EPUB's description, and multi-line titles are collapsed to one line. Single-chapter test: the prologue ("Chapter 1 Prologue") saved with ~8.9k chars and no hidden or private-use characters. Upload is off for now.
 - 2026-11-15: Auto-upload. Novels with `UploadToCalibre = true` upload the volumes that changed at the end of each run, through `scripts/calibre-upload.ps1`. Failed uploads stay queued in `state.json` and are retried. The script now passes series/series index explicitly and refuses uploads that would create a duplicate. Tested with Absolute Regression: chapter 1 first (book 354), then a full run to 882 (the newest chapter without a login). Volume 1 replaced 354 and volumes 2-9 were added as 355-362, all with no leftover hidden characters. Genius Warrior volumes 1-6 were uploaded manually earlier (book ids 348-353).
 - 2026-11-15: Progress tracking + 100-chapter volumes. Chapters live in `novels/<NovelIdentifier>/`, runs resume from `state.json` and fetch only new chapters, and only changed volumes are rebuilt. Volumes have a generated cover, a description saying how full they are, and Calibre series metadata. The existing 500 Genius Warrior chapters were imported, and a live test resumed at 500 and fetched 501.
 - 2026-11-15: Upgraded to .NET 10. System.Drawing.Common 10 doesn't work on .NET 7, which broke cover drawing.
