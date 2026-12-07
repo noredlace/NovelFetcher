@@ -37,6 +37,24 @@ namespace WebScrape
         /// When it matches, the run stops before saving that chapter. Checked with JavaScript, so there's no implicit wait.
         /// </summary>
         public string LockedSelector { get; set; } = "";
+        /// <summary>Site this novel is on. Its SiteProfile fills in any XPath/selector/CSS the novel leaves empty.</summary>
+        public Site Site { get; set; } = Site.None;
+
+        /// <summary>Fill empty site-level settings from the novel's SiteProfile. Values set on the novel win.</summary>
+        public void ApplySiteProfile()
+        {
+            if (Site == Site.None) { return; }
+            if (!SiteProfiles.All.TryGetValue(Site, out var profile))
+            {
+                throw new InvalidOperationException($"[{NovelIdentifier}] No SiteProfile for site {Site}.");
+            }
+            if (string.IsNullOrEmpty(TitleXPath)) { TitleXPath = profile.TitleXPath; }
+            if (string.IsNullOrEmpty(BodyXPath)) { BodyXPath = profile.BodyXPath; }
+            if (string.IsNullOrEmpty(NextButtonXPath)) { NextButtonXPath = profile.NextButtonXPath; }
+            if (ExcludedSelectors.Length == 0) { ExcludedSelectors = profile.ExcludedSelectors; }
+            if (string.IsNullOrEmpty(LockedSelector)) { LockedSelector = profile.LockedSelector; }
+            if (string.IsNullOrEmpty(CSS)) { CSS = profile.CSS; }
+        }
 
         /// <summary>
         /// Clones the chapter body and removes junk from the clone:

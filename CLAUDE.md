@@ -2,7 +2,8 @@
 
 Novel web scraper: walks a novel site chapter by chapter with undetected Chrome (Selenium), saves each new chapter, and builds 100-chapter "volume" EPUBs. See README.md for goals.
 
-- `WebScrape/NovelCollection.cs` — hardcoded novel configs (URL, XPaths, Loop, flags)
+- `WebScrape/NovelCollection.cs` — hardcoded novel configs (URL, Loop, flags, `Site`)
+- `WebScrape/SiteProfile.cs` — `Site` enum + per-site settings (XPaths, `ExcludedSelectors`, `LockedSelector`, CSS) shared by every novel on that site. A novel sets `Site = Site.X`; anything it sets itself overrides the profile. Older entries with `Site.None` still carry their own XPaths.
 - `WebScrape/Novel.cs` — `ScrapeWebNovel()`: resumes from saved progress, scrapes only new chapters, cleans them
 - `WebScrape/NovelStore.cs` — per-novel storage and progress (`state.json`), chapter number parsing, legacy import
 - `WebScrape/EpubBuilder.cs` — builds bucket EPUBs (title, author, cover, description, Calibre series metadata)

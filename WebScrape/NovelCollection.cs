@@ -220,20 +220,7 @@ namespace WebScrape
                 IsEnabled = false,
                 RunFirstChapterOnly = false,
                 Loop = 992, // max NEW chapters per run; chapters 1-8 are already saved, so this stops at 1000
-                // Old XPaths (fenrirealm layout before Nov 2026):
-                //TitleXPath = "//*[@id=\"reader-area\"]/div/div[2]/div[1]/h2",
-                //BodyXPath = "//*[@id=\"reader-area\"]/div/div[2]",
-                //NextButtonXPath = "//*[@id=\"reader-area\"]/div/div[2]/div[6]/button[2]",
-                TitleXPath = "//div[contains(@class,'chapter-view')]//h2",
-                BodyXPath = "//div[starts-with(@id,'reader-area-')]",
-                NextButtonXPath = "//button[normalize-space()='Next Chapter']",
-                ExcludedSelectors = new string[]
-                    {
-                        "div[aria-hidden='true']", // Hides aria-hidden divs
-                        ".ads-banner",             // Hides elements with class 'ads-banner'
-                        "script",                  // Hides all script tags
-                        "#comments"                // Hides the comments section container
-                    },
+                Site = Site.Fenrirealm, // XPaths, cleanup selectors (and the old pre-Nov-2026 XPaths) are in SiteProfile.cs
                 //StartingChapterNumber = 800
                 StartingChapterNumber = 1,
                 UploadToCalibre = true
@@ -262,16 +249,7 @@ namespace WebScrape
                 URL = "https://fenrirealm.com/series/the-genius-warrior-who-remembers-everything/1",
                 IsEnabled = false,
                 Loop = 500,
-                TitleXPath = "//div[contains(@class,'chapter-view')]//h2",
-                BodyXPath = "//div[starts-with(@id,'reader-area-')]",
-                NextButtonXPath = "//button[normalize-space()='Next Chapter']",
-                ExcludedSelectors = new string[]
-                    {
-                        "div[aria-hidden='true']", // Hides aria-hidden divs
-                        ".ads-banner",             // Hides elements with class 'ads-banner'
-                        "script",                  // Hides all script tags
-                        "#comments"                // Hides the comments section container
-                    },
+                Site = Site.Fenrirealm,
                 StartingChapterNumber = 1,
                 RunFirstChapterOnly = false,
                 UploadToCalibre = true
@@ -285,20 +263,16 @@ namespace WebScrape
                 URL = "https://fenrirealm.com/series/30-years-since-the-prologue/1",
                 IsEnabled = false,
                 Loop = 170,
-                TitleXPath = "//div[contains(@class,'chapter-view')]//h2",
-                BodyXPath = "//div[starts-with(@id,'reader-area-')]",
-                NextButtonXPath = "//button[normalize-space()='Next Chapter']",
-                ExcludedSelectors = new string[]
-                {
-                    "div[aria-hidden='true']", // Hides aria-hidden divs
-                    ".ads-banner",             // Hides elements with class 'ads-banner'
-                    "script",                  // Hides all script tags
-                    "#comments"                // Hides the comments section container
-                },
+                Site = Site.Fenrirealm,
                 StartingChapterNumber = 1,
                 RunFirstChapterOnly = false,
                 UploadToCalibre = true
             });
+
+            foreach (var novel in this.Novels)
+            {
+                novel.ApplySiteProfile();
+            }
         }
     }
 
