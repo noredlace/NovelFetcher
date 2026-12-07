@@ -1,6 +1,6 @@
 # 0006: How to upload to Calibre from the container
 
-Status: Accepted (calibredb in the image; open follow-up: keep PowerShell or move the script to C#)
+Status: Accepted (calibredb in the image; upload logic moves from PowerShell to C#)
 Date: 2026-12-06
 
 ## Context
@@ -29,10 +29,12 @@ container against the server.
 
 The direct C# upload to the Content Server's `/cdb/` API stays rejected unless I decide otherwise.
 
-Open follow-up, to decide before phase 4:
-- Keep PowerShell 7 in the image and run `scripts/calibre-upload.ps1` as is: no code changes, +187 MB.
-- Or move the script's logic to C# (still calling `calibredb`: password via temp file, duplicate check, add or
-  replace), drop PowerShell, and cover it with tests. Medium amount of work, saves the 187 MB.
+The upload logic moves from `scripts/calibre-upload.ps1` to C# (decided 2026-12-07), still calling `calibredb`:
+password passed via a temp file (never on the command line), the duplicate-title refusal, add or replace, dry run.
+Covered by tests, done as normal work (not in a spike) in or right after phase 1, and before phase 4, so the
+image doesn't need PowerShell (-187 MB). Until then the desktop keeps using the PowerShell script.
+
+Rejected: keeping PowerShell in the image just to run the script.
 
 ## Spike S2: Calibre upload from the container
 

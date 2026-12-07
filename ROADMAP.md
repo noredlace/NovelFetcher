@@ -39,6 +39,8 @@ commit. Design in [0003](docs/adr/0003-site-profiles-with-overrides.md).
 - Novel list moves to `novels.json`. The migration keeps every existing entry, including disabled ones and the
   commented-out URLs (as a `Notes` field), with a test that checks nothing was lost. Own PR.
 - Scraper reports progress through a logger instead of writing to the console, so the UI can show it.
+- Move the Calibre upload from the PowerShell script into `WebScrape.Core` (C#, still calling `calibredb`), with tests
+  ([0006](docs/adr/0006-calibre-upload-from-container.md)). Can be its own PR right after the split.
 - `state.json`, chapters and EPUBs don't change.
 
 ## Phase 2: commands
@@ -67,8 +69,8 @@ commit. Design in [0003](docs/adr/0003-site-profiles-with-overrides.md).
 Depends on S1 and S2. [0005](docs/adr/0005-run-in-docker-on-unraid.md), [0006](docs/adr/0006-calibre-upload-from-container.md),
 [0008](docs/adr/0008-image-publishing-and-updates.md).
 
-- Image: app, Chrome on a virtual display (Xvfb), Calibre's `calibredb` (pinned version), and either PowerShell for
-  the existing upload script or the script moved to C# (decide first, see ADR 0006). About 2.5-2.7 GB; split into a
+- Image: app, Chrome on a virtual display (Xvfb), Calibre's `calibredb` (pinned version), no PowerShell: the upload
+  script moves to C# first (ADR 0006). About 2.5-2.7 GB; split into a
   tools base image and an app layer.
 - Baked in: code and default site profiles. Mounted `/data`: novel list, site overrides, Calibre settings, `novels/`.
 - Workflow builds the image after a merge to master (tests must pass) and pushes `latest` and `sha-<commit>` to
