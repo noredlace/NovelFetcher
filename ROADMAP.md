@@ -17,8 +17,8 @@ override and easy to switch back to the default once the default is fixed.
   LNC's source files are still a handy reference for finding a site's selectors.
 - **Overrides are per site only** (not per novel) in the UI.
 - **Covers are cross-platform** (SkiaSharp + embedded fonts since 2026-12-06), so nothing ties the app to Windows.
-- **The repo being private isn't for a secret**: no credentials are in it (`config/calibre.json` is git-ignored).
-  A public image would still expose the code and site profiles; decide registry visibility in stage 4.
+- **The repo is public** (since 2026-12-06): no credentials are in it (`config/calibre.json` is git-ignored), and public
+  repos get free Actions minutes. A public Docker image is then the natural fit.
 
 ## Stage 1: configs out of code, with layered site profiles
 
@@ -75,8 +75,7 @@ ASP.NET Core (ships with .NET, no new NuGet packages), served by the app on loca
   same `/cdb/` endpoints Claude is blocked from, so it needs an explicit decision on what the app may do (add/replace
   only, keep the duplicate-title refusal).
 - **Registry:** GitHub Actions builds and pushes the image only on merge to master or a release tag (not every push;
-  private-repo minutes are capped; Linux runner). Public Docker Hub works since nothing secret is in the code;
-  private options are GitHub Container Registry or Docker Hub's one free private repo (Unraid pulls with a token).
+  Linux runner). Public Docker Hub or public GitHub Container Registry both work since the code is public anyway.
 
 ## Stage 5: schedule
 
@@ -84,6 +83,6 @@ ASP.NET Core (ships with .NET, no new NuGet packages), served by the app on loca
 
 ## Open questions
 
-- Public vs private image.
+- Docker Hub vs GitHub Container Registry for the (public) image.
 - Calibre in Docker: CLI in the image, or direct C# upload (and what it's allowed to do).
 - UI reachable only on the Unraid box/LAN, or also from the phone?
