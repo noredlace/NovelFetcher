@@ -1,6 +1,6 @@
 {
   "Fenrirealm": {
-    "Version": 1,
+    "Version": 20261206,
     "TitleXPath": "//div[contains(@class,'chapter-view')]//h2",
     "BodyXPath": "//div[starts-with(@id,'reader-area-')]",
     "NextButtonXPath": "//button[normalize-space()='Next Chapter']",
@@ -18,7 +18,7 @@
     ]
   },
   "JadeScrolls": {
-    "Version": 1,
+    "Version": 20261206,
     "TitleXPath": "//div[@class='chp-header']",
     "BodyXPath": "//div[contains(@class,'novel-reader-content')]",
     "NextButtonXPath": "//button[@id='chpt_next_btn'][.//span[normalize-space()='Next chapter']][not(@disabled)]",

@@ -62,11 +62,12 @@ Novels are listed in `config/novels.json`. For a site that already has a profile
   `novels/site-overrides.json` and switch back to the stock profile later:
 
 ```json
-{ "Fenrirealm": { "Mode": "Custom", "BasedOnVersion": 1, "NextButtonXPath": "//a[@rel='next']" } }
+{ "Fenrirealm": { "Mode": "Custom", "BasedOnVersion": 20261206, "NextButtonXPath": "//a[@rel='next']" } }
 ```
 
-  `"Mode": "Default"` turns the override off but keeps it. If the stock profile's `Version` goes up, you get a
-  warning to try Default again.
+  `"Mode": "Default"` turns the override off but keeps it. A profile's `Version` is the date it last changed
+  (yyyyMMdd); set `BasedOnVersion` to the stock `Version` you overrode. When the stock profile gets a later date, you
+  get a warning to try Default again.
 
 ## Projects
 

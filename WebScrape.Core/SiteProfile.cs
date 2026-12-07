@@ -9,8 +9,11 @@ namespace WebScrape
     /// </summary>
     public class SiteProfile
     {
-        /// <summary>Bump this in config/sites.json whenever a stock profile changes, so overrides made against an older one get flagged.</summary>
-        public int Version { get; set; } = 1;
+        /// <summary>
+        /// The date this stock profile last changed, as yyyyMMdd (e.g. 20261206). Set it to the day's date in
+        /// config/sites.json whenever the profile changes, so Custom overrides made against an older one get flagged.
+        /// </summary>
+        public int Version { get; set; }
         public string TitleXPath { get; set; } = "";
         public string BodyXPath { get; set; } = "";
         public string NextButtonXPath { get; set; } = "";
@@ -38,7 +41,7 @@ namespace WebScrape
     public class SiteOverride
     {
         public OverrideMode Mode { get; set; } = OverrideMode.Custom;
-        /// <summary>The stock profile's Version when this override was made. A newer stock version means "try Default?".</summary>
+        /// <summary>The stock profile's Version (yyyyMMdd) when this override was made. A later stock date means "try Default?".</summary>
         public int BasedOnVersion { get; set; }
         public string? TitleXPath { get; set; }
         public string? BodyXPath { get; set; }
@@ -76,9 +79,23 @@ namespace WebScrape
         {
             var stock = ConfigJson.Read<Dictionary<string, SiteProfile>>(stockPath)
                 ?? throw new InvalidOperationException($"{stockPath} is empty.");
+            foreach (var (site, profile) in stock)
+            {
+                if (!SiteVersion.IsValid(profile.Version))
+                {
+                    throw new InvalidOperationException($"{stockPath}: '{site}' has Version {profile.Version}; it must be the date it last changed, as yyyyMMdd (e.g. 20261206).");
+                }
+            }
             var overrides = overridesPath != null && File.Exists(overridesPath)
                 ? ConfigJson.Read<Dictionary<string, SiteOverride>>(overridesPath) ?? new()
                 : new Dictionary<string, SiteOverride>();
+            foreach (var (site, o) in overrides)
+            {
+                if (!SiteVersion.IsValid(o.BasedOnVersion))
+                {
+                    throw new InvalidOperationException($"{overridesPath}: '{site}' has BasedOnVersion {o.BasedOnVersion}; it must be the stock profile's Version (yyyyMMdd) when you made the override.");
+                }
+            }
             return new SiteProfileSet(stock, overrides);
         }
 
@@ -121,10 +138,22 @@ namespace WebScrape
                 }
                 else if (o.Mode == OverrideMode.Custom && o.BasedOnVersion < stock.Version)
                 {
-                    yield return $"Using your Custom override for {site}, made against stock version {o.BasedOnVersion}; the stock profile is now version {stock.Version}. Try switching {site} to Default.";
+                    yield return $"Using your Custom override for {site}, made against the {SiteVersion.Format(o.BasedOnVersion)} profile; the stock one is now {SiteVersion.Format(stock.Version)}. Try switching {site} to Default.";
                 }
             }
         }
+    }
+
+    /// <summary>Site profile versions are dates written as yyyyMMdd numbers (20261206), so "newer" is simply "later".</summary>
+    public static class SiteVersion
+    {
+        public static bool IsValid(int version) =>
+            DateTime.TryParseExact(version.ToString(), "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out _);
+
+        /// <summary>20261206 -> "2026-12-06" (or the raw number if it isn't a valid date).</summary>
+        public static string Format(int version) =>
+            IsValid(version) ? $"{version / 10000:0000}-{version / 100 % 100:00}-{version % 100:00}" : version.ToString();
     }
 
     /// <summary>JSON settings for the config files: unknown fields are an error (catches typos), lists replace the defaults.</summary>

@@ -77,7 +77,7 @@ public class MigrationTests
 /// <summary>Per-site Default/Custom overrides (ADR 0003).</summary>
 public class SiteOverrideTests
 {
-    private static SiteProfileSet With(SiteOverride o, int stockVersion = 3) => new(
+    private static SiteProfileSet With(SiteOverride o, int stockVersion = 20261220) => new(
         new Dictionary<string, SiteProfile>
         {
             ["Fenrirealm"] = new() { Version = stockVersion, TitleXPath = "//h2", BodyXPath = "//main", NextButtonXPath = "//button", NotReadySelector = ".spin" },
@@ -87,7 +87,7 @@ public class SiteOverrideTests
     [Fact]
     public void Custom_ReplacesOnlyTheFieldsItSets()
     {
-        var sites = With(new SiteOverride { Mode = OverrideMode.Custom, BasedOnVersion = 3, NextButtonXPath = "//a[@rel='next']" });
+        var sites = With(new SiteOverride { Mode = OverrideMode.Custom, BasedOnVersion = 20261220, NextButtonXPath = "//a[@rel='next']" });
         var p = sites.Effective("Fenrirealm");
         Assert.Equal("//a[@rel='next']", p.NextButtonXPath);
         Assert.Equal("//h2", p.TitleXPath);      // still the stock value
@@ -97,7 +97,7 @@ public class SiteOverrideTests
     [Fact]
     public void Default_IgnoresTheStoredOverride_ButKeepsIt()
     {
-        var o = new SiteOverride { Mode = OverrideMode.Default, BasedOnVersion = 3, NextButtonXPath = "//a[@rel='next']" };
+        var o = new SiteOverride { Mode = OverrideMode.Default, BasedOnVersion = 20261220, NextButtonXPath = "//a[@rel='next']" };
         var sites = With(o);
         Assert.Equal("//button", sites.Effective("Fenrirealm").NextButtonXPath);
         Assert.Equal("//a[@rel='next']", sites.Overrides["Fenrirealm"].NextButtonXPath); // switch back to Custom any time
@@ -106,16 +106,17 @@ public class SiteOverrideTests
     [Fact]
     public void Custom_MadeAgainstAnOlderStockVersion_IsFlagged()
     {
-        var warnings = With(new SiteOverride { Mode = OverrideMode.Custom, BasedOnVersion = 2, TitleXPath = "//h1" }).Warnings().ToList();
+        var warnings = With(new SiteOverride { Mode = OverrideMode.Custom, BasedOnVersion = 20261206, TitleXPath = "//h1" }).Warnings().ToList();
         Assert.Single(warnings);
+        Assert.Contains("made against the 2026-12-06 profile; the stock one is now 2026-12-20", warnings[0]);
         Assert.Contains("Try switching Fenrirealm to Default", warnings[0]);
     }
 
     [Fact]
     public void CurrentOrDefaultOverrides_AreNotFlagged()
     {
-        Assert.Empty(With(new SiteOverride { Mode = OverrideMode.Custom, BasedOnVersion = 3, TitleXPath = "//h1" }).Warnings());
-        Assert.Empty(With(new SiteOverride { Mode = OverrideMode.Default, BasedOnVersion = 1 }).Warnings());
+        Assert.Empty(With(new SiteOverride { Mode = OverrideMode.Custom, BasedOnVersion = 20261220, TitleXPath = "//h1" }).Warnings());
+        Assert.Empty(With(new SiteOverride { Mode = OverrideMode.Default, BasedOnVersion = 20261101 }).Warnings());
     }
 
     [Fact]
@@ -197,7 +198,7 @@ public class ConfigFileTests : IDisposable
     public void SiteOverridesFile_IsReadAndApplied()
     {
         var overrides = Write("site-overrides.json", """
-            { "Fenrirealm": { "Mode": "Custom", "BasedOnVersion": 1, "NextButtonXPath": "//a[@rel='next']" } }
+            { "Fenrirealm": { "Mode": "Custom", "BasedOnVersion": 20261206, "NextButtonXPath": "//a[@rel='next']" } }
             """);
         var sites = SiteProfileSet.LoadFrom(TestConfig.StockSitesPath, overrides);
         var stock = TestConfig.StockSites().Stock["Fenrirealm"];
@@ -208,12 +209,28 @@ public class ConfigFileTests : IDisposable
     }
 
     [Fact]
+    public void StockVersion_MustBeAyyyyMMddDate()
+    {
+        var sites = Write("sites.json", """{ "S": { "Version": 2, "TitleXPath": "//h1" } }""");
+        var ex = Assert.Throws<InvalidOperationException>(() => SiteProfileSet.LoadFrom(sites, null));
+        Assert.Contains("yyyyMMdd", ex.Message);
+    }
+
+    [Fact]
+    public void OverrideBasedOnVersion_MustBeAyyyyMMddDate()
+    {
+        var overrides = Write("site-overrides.json", """{ "Fenrirealm": { "Mode": "Custom", "BasedOnVersion": 1 } }""");
+        var ex = Assert.Throws<InvalidOperationException>(() => SiteProfileSet.LoadFrom(TestConfig.StockSitesPath, overrides));
+        Assert.Contains("BasedOnVersion", ex.Message);
+    }
+
+    [Fact]
     public void Load_LogsOverrideWarnings()
     {
         var stock = Write("stock.json", "[]");
         var sites = new SiteProfileSet(
-            new Dictionary<string, SiteProfile> { ["S"] = new() { Version = 2 } },
-            new Dictionary<string, SiteOverride> { ["S"] = new() { Mode = OverrideMode.Custom, BasedOnVersion = 1 } });
+            new Dictionary<string, SiteProfile> { ["S"] = new() { Version = 20261220 } },
+            new Dictionary<string, SiteOverride> { ["S"] = new() { Mode = OverrideMode.Custom, BasedOnVersion = 20261206 } });
         var log = new CollectingScrapeLog();
 
         NovelCatalog.LoadFrom(stock, null, sites, log);

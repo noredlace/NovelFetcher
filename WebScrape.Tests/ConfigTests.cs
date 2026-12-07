@@ -60,7 +60,7 @@ public class SiteProfileTests
             Assert.False(string.IsNullOrWhiteSpace(profile.TitleXPath), $"{site} TitleXPath");
             Assert.False(string.IsNullOrWhiteSpace(profile.BodyXPath), $"{site} BodyXPath");
             Assert.False(string.IsNullOrWhiteSpace(profile.NextButtonXPath), $"{site} NextButtonXPath");
-            Assert.True(profile.Version >= 1, $"{site} Version");
+            Assert.True(SiteVersion.IsValid(profile.Version), $"{site} Version {profile.Version} isn't a yyyyMMdd date");
         }
     }
 
@@ -91,6 +91,17 @@ public class SiteProfileTests
         Assert.Equal("//h1", novel.TitleXPath);
         Assert.Equal(new[] { ".mine" }, novel.ExcludedSelectors);
         Assert.Equal(profile.BodyXPath, novel.BodyXPath);
+    }
+
+    [Theory]
+    [InlineData(20261206, true, "2026-12-06")]
+    [InlineData(20260230, false, "20260230")] // no 30 February
+    [InlineData(1, false, "1")]
+    [InlineData(261206, false, "261206")]     // yyMMdd isn't accepted
+    public void SiteVersions_AreyyyyMMddDates(int version, bool valid, string formatted)
+    {
+        Assert.Equal(valid, SiteVersion.IsValid(version));
+        Assert.Equal(formatted, SiteVersion.Format(version));
     }
 
     [Fact]
