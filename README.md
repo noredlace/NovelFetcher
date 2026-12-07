@@ -69,7 +69,7 @@ novels/<NovelIdentifier>/epub/             the volumes
 dotnet test WebScrape.sln
 ```
 
-The tests are offline (no browser, no web, no Calibre). GitHub Actions runs them on every push and pull request;
+The tests are offline (no browser, no web, no Calibre). GitHub Actions runs them on every pull request and after each merge to `master`;
 `master` only takes changes through a pull request with passing tests.
 
 ## Docs
