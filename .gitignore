@@ -6,3 +6,4 @@ WebScrape.Tests/obj
 .idea/
 config/calibre.json
 novels/
+.claude/worktrees/
