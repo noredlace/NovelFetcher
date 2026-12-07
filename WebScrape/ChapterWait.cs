@@ -87,8 +87,9 @@ namespace WebScrape
 
         /// <summary>
         /// JavaScript that reads the page in one call, without Selenium's implicit wait: returns null until the
-        /// document is complete and both XPaths match, else { title, bodyLength, bodyHash }.
-        /// arguments[0] = title XPath, arguments[1] = body XPath.
+        /// document is complete, both XPaths match, and no loading placeholder is showing in the body;
+        /// else { title, bodyLength, bodyHash }.
+        /// arguments[0] = title XPath, arguments[1] = body XPath, arguments[2] = not-ready CSS selector ('' = none).
         /// </summary>
         public const string SnapshotScript = @"
             if (document.readyState !== 'complete') return null;
@@ -98,6 +99,7 @@ namespace WebScrape
             var title = find(arguments[0]);
             var body = find(arguments[1]);
             if (!title || !body) return null;
+            if (arguments[2] && body.querySelector(arguments[2])) return null;
             var text = body.textContent || '';
             if (text.trim().length === 0) return null;
             var hash = 0;

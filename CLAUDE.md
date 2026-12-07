@@ -3,7 +3,7 @@
 Novel web scraper: walks a novel site chapter by chapter with undetected Chrome (Selenium), saves each new chapter, and builds 100-chapter "volume" EPUBs. See README.md for goals.
 
 - `WebScrape/NovelCollection.cs` — hardcoded novel configs (URL, Loop, flags, `Site`)
-- `WebScrape/SiteProfile.cs` — `Site` enum + per-site settings (XPaths, `ExcludedSelectors`, `LockedSelector`, CSS) shared by every novel on that site. A novel sets `Site = Site.X`; anything it sets itself overrides the profile. Older entries with `Site.None` still carry their own XPaths.
+- `WebScrape/SiteProfile.cs` — `Site` enum + per-site settings (XPaths, `ExcludedSelectors`, `LockedSelector`, `NotReadySelector` for loading placeholders like fenrirealm's "Verifying access…" spinner, CSS) shared by every novel on that site. A novel sets `Site = Site.X`; anything it sets itself overrides the profile. Older entries with `Site.None` still carry their own XPaths.
 - `WebScrape/Novel.cs` — `ScrapeWebNovel()`: resumes from saved progress, scrapes only new chapters, cleans them
 - `WebScrape/NovelStore.cs` — per-novel storage and progress (`state.json`), chapter number parsing, legacy import
 - `WebScrape/EpubBuilder.cs` — builds bucket EPUBs (title, author, cover, description, Calibre series metadata)
@@ -14,7 +14,7 @@ Novel web scraper: walks a novel site chapter by chapter with undetected Chrome 
 ## Output layout (`novels/`, git-ignored, at the repo root)
 - `novels/<NovelIdentifier>/state.json` — last chapter number/URL/title and the list of saved chapters. Saved after every chapter, so a crashed run resumes where it stopped.
 - `novels/<NovelIdentifier>/chapters/00001.xhtml` — cleaned chapters. `novels/<NovelIdentifier>/epub/` — built volumes.
-- A run resumes at `LastChapterUrl`, checks the page really is that chapter, then clicks Next. `Loop` = max NEW chapters per run. Chapter numbers come from the title ("Chapter 501"), falling back to previous + 1 with a warning.
+- A run resumes at `LastChapterUrl`, checks the page really is that chapter, then clicks Next. `Loop` = max NEW chapters per run. Chapter numbers come from the title ("Chapter 501"), falling back to previous + 1 with a warning. A chapter with less visible text than `MinChapterTextLength` (default 500; 0 = off) stops the run instead of being saved.
 - Volumes are 100 chapters, titled by the full range even when partly filled (`Name (501 - 600)`), so re-uploading replaces the same Calibre book. Description says how full it is; series = novel name, series index = volume number.
 - Only volumes that got new chapters are rebuilt. `build` rebuilds all of them, and re-applies the invisible-character filter to already-saved chapters.
 - Novels with `UploadToCalibre = true` queue each rebuilt volume in `PendingUploads` and upload it at the end of the run (add or replace; the script refuses uploads that would duplicate a same-title book). Failed uploads stay queued and are retried on the next run or with `upload <NovelIdentifier>`. So **running the scraper also writes to Calibre** for those novels.

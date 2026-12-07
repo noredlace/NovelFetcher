@@ -37,6 +37,16 @@ namespace WebScrape
         /// When it matches, the run stops before saving that chapter. Checked with JavaScript, so there's no implicit wait.
         /// </summary>
         public string LockedSelector { get; set; } = "";
+        /// <summary>
+        /// CSS selector for a loading placeholder inside the chapter body (e.g. fenrirealm's "Verifying access…" spinner).
+        /// While it matches, ChapterWait treats the chapter as not loaded yet.
+        /// </summary>
+        public string NotReadySelector { get; set; } = "";
+        /// <summary>
+        /// A chapter with less visible text than this stops the run instead of being saved (it's usually a loading
+        /// placeholder or an error page, not a chapter). 0 turns the check off, e.g. for a novel with a genuinely tiny chapter.
+        /// </summary>
+        public int MinChapterTextLength { get; set; } = 500;
         /// <summary>Site this novel is on. Its SiteProfile fills in any XPath/selector/CSS the novel leaves empty.</summary>
         public Site Site { get; set; } = Site.None;
 
@@ -53,6 +63,7 @@ namespace WebScrape
             if (string.IsNullOrEmpty(NextButtonXPath)) { NextButtonXPath = profile.NextButtonXPath; }
             if (ExcludedSelectors.Length == 0) { ExcludedSelectors = profile.ExcludedSelectors; }
             if (string.IsNullOrEmpty(LockedSelector)) { LockedSelector = profile.LockedSelector; }
+            if (string.IsNullOrEmpty(NotReadySelector)) { NotReadySelector = profile.NotReadySelector; }
             if (string.IsNullOrEmpty(CSS)) { CSS = profile.CSS; }
         }
 
@@ -312,9 +323,10 @@ namespace WebScrape
                         Log($"Chapter {number} '{title}': removed {hiddenRemoved} hidden element(s) ({hiddenTextLength} chars of hidden text), kept {keptTextLength} chars.");
                         // Some sites (e.g. fenrirealm) hide far more junk than real text, so only warn when
                         // the cleaned chapter is nearly empty, which suggests real content was removed or didn't load.
-                        if (keptTextLength < 500)
+                        if (IsTooShort(keptTextLength))
                         {
-                            Log($"WARNING: only {keptTextLength} chars of visible text on {driver.Url}. Check this chapter.");
+                            Log($"STOPPED: chapter {number} has only {keptTextLength} chars of visible text on {driver.Url}, so it's probably a loading placeholder or error page. Nothing saved for it. (If it really is that short, set MinChapterTextLength = 0 for this novel.)");
+                            break;
                         }
                     }
                     catch (Exception ex)
@@ -365,7 +377,7 @@ namespace WebScrape
         {
             try
             {
-                if (js.ExecuteScript(ChapterWait.SnapshotScript, TitleXPath, BodyXPath) is not IDictionary<string, object> page) { return null; }
+                if (js.ExecuteScript(ChapterWait.SnapshotScript, TitleXPath, BodyXPath, NotReadySelector) is not IDictionary<string, object> page) { return null; }
                 return new PageSnapshot(
                     NormalizeTitle(page["title"] as string ?? ""),
                     Convert.ToInt32(page["bodyLength"]),
@@ -376,6 +388,9 @@ namespace WebScrape
                 return null; // e.g. the page is mid-navigation
             }
         }
+
+        /// <summary>True when the chapter's visible text is below MinChapterTextLength (0 = never).</summary>
+        public bool IsTooShort(int keptTextLength) => MinChapterTextLength > 0 && keptTextLength < MinChapterTextLength;
 
         /// <summary>True when LockedSelector is set and matches something on the page.</summary>
         private bool IsLocked(IJavaScriptExecutor js)

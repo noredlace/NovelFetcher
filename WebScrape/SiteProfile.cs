@@ -20,6 +20,8 @@ namespace WebScrape
         public string NextButtonXPath { get; set; } = "";
         public string[] ExcludedSelectors { get; set; } = Array.Empty<string>();
         public string LockedSelector { get; set; } = "";
+        /// <summary>CSS selector for a loading placeholder inside the chapter body; while it matches, the chapter isn't loaded yet.</summary>
+        public string NotReadySelector { get; set; } = "";
         public string CSS { get; set; } = "";
     }
 
@@ -43,6 +45,9 @@ namespace WebScrape
                     "script",                  // Hides all script tags
                     "#comments"                // Hides the comments section container
                 },
+                // Before the real text, the chapter area shows a spinner with "Verifying access…". ChapterWait must not take
+                // that for the chapter (spike S1 saved a 21-char stub; ADR 0005). Matched by the spinner icon, not the wording.
+                NotReadySelector = ".lucide-loader-circle",
             },
 
             // Client-rendered (Next.js). Chapter text only exists after the page's JavaScript runs.
