@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.RegularExpressions;
 
 namespace WebScrape
@@ -31,6 +32,29 @@ namespace WebScrape
         {
             var match = RangePattern.Match(fileName);
             return match.Success ? int.Parse(match.Groups[1].Value) : null;
+        }
+
+        /// <summary>The full path of one built volume, or null if the name isn't a plain .epub name or there's no such file.</summary>
+        public static string? PathOf(string novelsRoot, string novelIdentifier, string fileName)
+        {
+            if (!IsSafeName(fileName) || novelIdentifier.Length == 0 || novelIdentifier.IndexOfAny(new[] { '/', '\\' }) >= 0 || novelIdentifier.Contains("..")) { return null; }
+            var path = Path.Combine(novelsRoot, novelIdentifier, "epub", fileName);
+            return File.Exists(path) ? path : null;
+        }
+
+        /// <summary>All of a novel's built volumes as one zip (for downloading them at once). False if it has none.</summary>
+        public static bool WriteZip(string novelsRoot, string novelIdentifier, Stream output)
+        {
+            var volumes = List(novelsRoot, novelIdentifier);
+            if (volumes.Count == 0) { return false; }
+            using var zip = new System.IO.Compression.ZipArchive(output, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true);
+            foreach (var volume in volumes)
+            {
+                // EPUBs are already zip files, so storing them is as small as compressing them again, and faster.
+                zip.CreateEntryFromFile(Path.Combine(novelsRoot, novelIdentifier, "epub", volume.FileName), volume.FileName,
+                    System.IO.Compression.CompressionLevel.NoCompression);
+            }
+            return true;
         }
 
         /// <summary>A plain .epub file name, so a request can't reach outside the novel's epub folder.</summary>
