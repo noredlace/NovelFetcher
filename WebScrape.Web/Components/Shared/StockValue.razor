@@ -1,0 +1,12 @@
+@* Under an override field: what the stock profile has there. *@
+@if (Show)
+{
+    <div class="form-text">
+        Stock: @if (string.IsNullOrEmpty(Value)) { <span class="fst-italic">(empty)</span> } else { <code class="text-break" style="white-space: pre-wrap">@Value</code> }
+    </div>
+}
+
+@code {
+    [Parameter] public bool Show { get; set; }
+    [Parameter] public string? Value { get; set; }
+}

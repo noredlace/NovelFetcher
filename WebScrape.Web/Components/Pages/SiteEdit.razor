@@ -1,0 +1,237 @@
+@page "/new-site"
+@page "/sites/{Name}"
+@inject NovelLibrary Library
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsNew ? "Add site" : Name) · WebScrape</PageTitle>
+
+<nav class="mb-2 small"><a href="sites">Sites</a> / @(IsNew ? "Add site" : Name)</nav>
+
+@if (loadError != null)
+{
+    <div class="alert alert-danger">@loadError</div>
+}
+else if (sites != null && editor != null)
+{
+    @if (IsStock)
+    {
+        <h1 class="h3">@Name <span class="badge text-bg-light border fs-6 align-middle">stock</span></h1>
+        <p class="small text-body-secondary">
+            The stock profile (version @SiteVersion.Format(stock!.Version)) comes with the app and can't be edited here. To fix a
+            broken field until it's updated, set your own value below and choose <b>Custom</b>; empty fields follow the stock profile.
+            <b>Default</b> uses the stock profile and keeps your values for later. Saved to <code>@editor.OverridesPath</code>.
+        </p>
+        @if (staleNote != null) { <div class="alert alert-warning py-2">@staleNote</div> }
+
+        <div class="mb-3">
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" id="mode-default" name="mode" checked="@(mode == OverrideMode.Default)" @onchange="() => mode = OverrideMode.Default" />
+                <label class="form-check-label" for="mode-default">Default (stock profile)</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" id="mode-custom" name="mode" checked="@(mode == OverrideMode.Custom)" @onchange="() => mode = OverrideMode.Custom" />
+                <label class="form-check-label" for="mode-custom">Custom (my values on top)</label>
+            </div>
+        </div>
+    }
+    else
+    {
+        <h1 class="h3">@(IsNew ? "Add site" : Name) @if (!IsNew) { <span class="badge text-bg-light border fs-6 align-middle">your site</span> }</h1>
+        <p class="small text-body-secondary">
+            For a site the app doesn't know yet. Open a chapter in Chrome, right-click the title / the chapter text / the Next
+            button and choose Inspect to find them. Saved to <code>@editor.LocalPath</code>; the version is set to today's date.
+        </p>
+    }
+
+    @if (problems.Count > 0)
+    {
+        <div class="alert alert-danger py-2">
+            <div class="fw-semibold">Not saved:</div>
+            <ul class="mb-0">@foreach (var p in problems) { <li>@p</li> }</ul>
+        </div>
+    }
+
+    <form @onsubmit="Save">
+        @if (IsNew)
+        {
+            <div class="mb-3 col-md-4">
+                <label class="form-label" for="name">Name</label>
+                <input id="name" class="form-control" @bind="newName" placeholder="e.g. AsuraScans" />
+                <div class="form-text">What novels put in their Site field. Letters, digits, - and _.</div>
+            </div>
+        }
+
+        <div class="card mb-3">
+            <div class="card-header">Where things are on a chapter page</div>
+            <div class="card-body row g-3">
+                <div class="col-md-4">
+                    <label class="form-label" for="title">Title XPath</label>
+                    <input id="title" class="form-control font-monospace" @bind="f.Title" placeholder="@stock?.TitleXPath" />
+                    <div class="form-text">The chapter title, e.g. <code>//main//h1</code>. Chapter numbers come from it ("Chapter 12").</div>
+                    <StockValue Show="IsStock" Value="@stock?.TitleXPath" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="body">Body XPath</label>
+                    <input id="body" class="form-control font-monospace" @bind="f.Body" placeholder="@stock?.BodyXPath" />
+                    <div class="form-text">The element holding the chapter text.</div>
+                    <StockValue Show="IsStock" Value="@stock?.BodyXPath" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="next">Next button XPath</label>
+                    <input id="next" class="form-control font-monospace" @bind="f.Next" placeholder="@stock?.NextButtonXPath" />
+                    <div class="form-text">Clicked to go to the next chapter; when it's missing the novel is up to date.</div>
+                    <StockValue Show="IsStock" Value="@stock?.NextButtonXPath" />
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header">Cleanup and detection <span class="text-body-secondary small">(optional)</span></div>
+            <div class="card-body row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="excluded">Excluded selectors (CSS, one per line)</label>
+                    <textarea id="excluded" class="form-control font-monospace" rows="3" @bind="f.Excluded"></textarea>
+                    <div class="form-text">Removed from the chapter text (ads, author notes, repeated titles). Hidden junk is removed anyway.</div>
+                    <StockValue Show="IsStock" Value="@string.Join("\n", stock?.ExcludedSelectors ?? Array.Empty<string>())" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="css">CSS for the EPUB</label>
+                    <textarea id="css" class="form-control font-monospace" rows="3" @bind="f.Css"></textarea>
+                    <StockValue Show="IsStock" Value="@stock?.CSS" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="locked">Locked selector (CSS)</label>
+                    <input id="locked" class="form-control font-monospace" @bind="f.Locked" placeholder="@stock?.LockedSelector" />
+                    <div class="form-text">Matches only on locked/paywalled chapters; the run stops there instead of saving a teaser.</div>
+                    <StockValue Show="IsStock" Value="@stock?.LockedSelector" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="notready">Not-ready selector (CSS)</label>
+                    <input id="notready" class="form-control font-monospace" @bind="f.NotReady" placeholder="@stock?.NotReadySelector" />
+                    <div class="form-text">A loading placeholder inside the chapter; while it matches, the chapter isn't loaded yet.</div>
+                    <StockValue Show="IsStock" Value="@stock?.NotReadySelector" />
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="notes">Notes <span class="text-body-secondary">(one per line)</span></label>
+            <textarea id="notes" class="form-control" rows="3" @bind="f.Notes"></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary">@(IsNew ? "Add site" : "Save")</button>
+        <a class="btn btn-outline-secondary ms-1" href="sites">Cancel</a>
+        <span class="small text-body-secondary ms-2">Runs already in progress keep the old settings.</span>
+    </form>
+}
+
+@code {
+    [Parameter] public string? Name { get; set; }
+
+    /// <summary>The form's fields as text (lists one per line).</summary>
+    private sealed class Fields
+    {
+        public string Title = "", Body = "", Next = "", Locked = "", NotReady = "", Excluded = "", Css = "", Notes = "";
+    }
+
+    private bool IsNew => string.IsNullOrEmpty(Name);
+    private bool IsStock => !IsNew && sites != null && sites.Stock.ContainsKey(Name!);
+
+    private SiteEditor? editor;
+    private SiteProfileSet? sites;
+    private SiteProfile? stock;
+    private Fields f = new();
+    private OverrideMode mode = OverrideMode.Custom;
+    private string newName = "";
+    private string? staleNote;
+    private string? loadError;
+    private IReadOnlyList<string> problems = Array.Empty<string>();
+
+    protected override void OnParametersSet()
+    {
+        editor = SiteEditor.ForApp();
+        try { sites = editor.Load(); }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException) { loadError = $"Couldn't load the sites: {ex.Message}"; return; }
+
+        if (IsNew) { return; }
+        if (sites.Stock.TryGetValue(Name!, out var s))
+        {
+            Name = sites.Stock.Keys.First(k => k.Equals(Name, StringComparison.OrdinalIgnoreCase));
+            stock = s;
+            if (sites.Overrides.TryGetValue(Name, out var o))
+            {
+                mode = o.Mode;
+                f = new Fields
+                {
+                    Title = o.TitleXPath ?? "", Body = o.BodyXPath ?? "", Next = o.NextButtonXPath ?? "",
+                    Locked = o.LockedSelector ?? "", NotReady = o.NotReadySelector ?? "", Css = o.CSS ?? "",
+                    Excluded = string.Join("\n", o.ExcludedSelectors ?? Array.Empty<string>()), Notes = string.Join("\n", o.Notes),
+                };
+                if (o.Mode == OverrideMode.Custom && o.BasedOnVersion < s.Version)
+                {
+                    staleNote = $"Your override was made against the {SiteVersion.Format(o.BasedOnVersion)} profile; the stock one is now {SiteVersion.Format(s.Version)}. Try Default first; saving marks your override as checked against the current one.";
+                }
+            }
+        }
+        else if (sites.Local.TryGetValue(Name!, out var mine))
+        {
+            Name = sites.Local.Keys.First(k => k.Equals(Name, StringComparison.OrdinalIgnoreCase));
+            f = new Fields
+            {
+                Title = mine.TitleXPath, Body = mine.BodyXPath, Next = mine.NextButtonXPath, Locked = mine.LockedSelector,
+                NotReady = mine.NotReadySelector, Css = mine.CSS,
+                Excluded = string.Join("\n", mine.ExcludedSelectors), Notes = string.Join("\n", mine.Notes),
+            };
+        }
+        else
+        {
+            loadError = $"No site named '{Name}'.";
+        }
+    }
+
+    private void Save()
+    {
+        if (editor == null || sites == null) { return; }
+        try
+        {
+            if (IsStock)
+            {
+                var o = new SiteOverride
+                {
+                    Mode = mode,
+                    TitleXPath = OrNull(f.Title), BodyXPath = OrNull(f.Body), NextButtonXPath = OrNull(f.Next),
+                    LockedSelector = OrNull(f.Locked), NotReadySelector = OrNull(f.NotReady), CSS = OrNull(f.Css),
+                    ExcludedSelectors = Lines(f.Excluded) is { Length: > 0 } excluded ? excluded : null,
+                    Notes = Lines(f.Notes).ToList(),
+                };
+                problems = editor.ValidateOverride(Name!, o);
+                if (problems.Count > 0) { return; }
+                editor.SaveOverride(Name!, o);
+            }
+            else
+            {
+                var name = IsNew ? newName.Trim() : Name!;
+                var profile = new SiteProfile
+                {
+                    TitleXPath = f.Title.Trim(), BodyXPath = f.Body.Trim(), NextButtonXPath = f.Next.Trim(),
+                    LockedSelector = f.Locked.Trim(), NotReadySelector = f.NotReady.Trim(), CSS = f.Css,
+                    ExcludedSelectors = Lines(f.Excluded), Notes = Lines(f.Notes).ToList(),
+                };
+                problems = editor.ValidateSite(name, profile, IsNew);
+                if (problems.Count > 0) { return; }
+                editor.SaveSite(name, profile, IsNew, DateTime.Today);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            problems = new[] { ex.Message };
+            return;
+        }
+        Navigation.NavigateTo("sites");
+    }
+
+    private static string? OrNull(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private static string[] Lines(string text) =>
+        text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
+}

@@ -1,0 +1,72 @@
+@page "/sites"
+@inject NovelLibrary Library
+
+<PageTitle>Sites · WebScrape</PageTitle>
+
+<div class="d-flex align-items-center mb-3">
+    <h1 class="h3 mb-0 me-auto">Sites</h1>
+    <a class="btn btn-sm btn-outline-primary" href="new-site">Add site</a>
+</div>
+
+<p class="small text-body-secondary">
+    A site profile says where a site's chapter title, chapter text and Next button are, so a novel on that site only needs its
+    name and first chapter. Stock sites come with the app; if one breaks, override the broken fields (Custom) and switch
+    back to Default once the stock profile is fixed. Your own sites are for sites the app doesn't know yet.
+</p>
+
+@if (snapshot.Error != null)
+{
+    <div class="alert alert-danger">Couldn't load the config: @snapshot.Error</div>
+}
+@foreach (var warning in snapshot.Warnings)
+{
+    <div class="alert alert-warning py-2">@warning</div>
+}
+
+@if (snapshot.Sites is { } sites)
+{
+    <table class="table table-sm align-middle">
+        <thead>
+            <tr><th>Site</th><th>Kind</th><th>Version</th><th>Your override</th><th>Novels</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var name in sites.Names)
+            {
+                var local = sites.IsLocal(name);
+                var profile = local ? sites.Local[name] : sites.Stock[name];
+                var users = snapshot.Novels.Where(n => n.Site.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+                <tr>
+                    <td><a href="sites/@Uri.EscapeDataString(name)">@name</a></td>
+                    <td>@(local ? "your site" : "stock")</td>
+                    <td class="small">@SiteVersion.Format(profile.Version)</td>
+                    <td>
+                        @if (local) { <span class="text-body-secondary">-</span> }
+                        else if (sites.Overrides.TryGetValue(name, out var o))
+                        {
+                            <span class="badge @(o.Mode == OverrideMode.Custom ? "text-bg-info" : "text-bg-light border")">@o.Mode</span>
+                            @if (o.Mode == OverrideMode.Custom && o.BasedOnVersion < profile.Version)
+                            {
+                                <span class="badge text-bg-warning ms-1" title="Made against the @SiteVersion.Format(o.BasedOnVersion) profile">stock changed since</span>
+                            }
+                        }
+                        else { <span class="text-body-secondary">none</span> }
+                    </td>
+                    <td class="small">
+                        @if (users.Count == 0) { <span class="text-body-secondary">none</span> }
+                        @foreach (var n in users)
+                        {
+                            <a class="me-2" href="novels/@Uri.EscapeDataString(n.NovelIdentifier)">@n.NovelIdentifier</a>
+                        }
+                    </td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="sites/@Uri.EscapeDataString(name)">@(local ? "Edit" : "Override")</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private NovelLibrary.Snapshot snapshot = new(null, Array.Empty<Novel>(), Array.Empty<string>(), null);
+
+    protected override void OnInitialized() => snapshot = Library.Load();
+}
