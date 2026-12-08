@@ -46,7 +46,9 @@ logs of earlier runs. "Add novel" and each novel's Edit button open a form for t
 `novels/novels.json` (see below), never to `config/novels.json`.
 
 The Settings page holds the daily schedule: when it's on, every enabled novel is caught up once a day at that time,
-two at a time (the rest wait their turn), with uploads following each novel's setting. It runs only while the app is
+two at a time (the rest wait their turn), with uploads following each novel's setting. Each novel has two limits:
+a scheduled run saves at most its "scheduled run limit" (default 10) new chapters, a manual Run at most its "manual
+run limit" (default 50); for a big catch-up, enter a larger number in the Run box for that run. It runs only while the app is
 running; a day the app was stopped at that time is skipped (use Run instead). The Novels page shows the next run, and
 scheduled results are marked "scheduled". The Settings page also shows
 the Calibre settings and folders in use.
