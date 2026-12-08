@@ -1,0 +1,229 @@
+@page "/new-novel"
+@page "/novels/{Id}/edit"
+@inject NovelLibrary Library
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsNew ? "Add novel" : $"Edit {Id}") · WebScrape</PageTitle>
+
+<nav class="mb-2 small">
+    <a href="">Novels</a> /
+    @if (IsNew) { <span>Add novel</span> }
+    else { <a href="novels/@Uri.EscapeDataString(Id!)">@Id</a> <span>/ Edit</span> }
+</nav>
+
+@if (loadError != null)
+{
+    <div class="alert alert-danger">@loadError</div>
+}
+else if (novel != null && editor != null && sites != null)
+{
+    <h1 class="h3">@(IsNew ? "Add novel" : $"Edit {novel.NovelName}")</h1>
+    <p class="small text-body-secondary">
+        Saved to your local list (<code>@editor.LocalPath</code>), never the stock <code>config/novels.json</code>.
+        @switch (source)
+        {
+            case NovelSource.Stock:
+                <span>This is a stock novel: saving makes a local copy that replaces it.</span>
+                break;
+            case NovelSource.LocalReplacesStock:
+                <span>Your local copy replaces the stock entry.</span>
+                break;
+        }
+    </p>
+
+    @if (problems.Count > 0)
+    {
+        <div class="alert alert-danger py-2">
+            <div class="fw-semibold">Not saved:</div>
+            <ul class="mb-0">@foreach (var p in problems) { <li>@p</li> }</ul>
+        </div>
+    }
+
+    <form @onsubmit="Save">
+        <div class="card mb-3">
+            <div class="card-header">Novel</div>
+            <div class="card-body row g-3">
+                <div class="col-md-4">
+                    <label class="form-label" for="id">NovelIdentifier</label>
+                    <input id="id" class="form-control" @bind="novel.NovelIdentifier" readonly="@(!IsNew)" />
+                    <div class="form-text">The folder name under novels/. Letters, digits, - and _; can't be changed later.</div>
+                </div>
+                <div class="col-md-8">
+                    <label class="form-label" for="name">Name</label>
+                    <input id="name" class="form-control" @bind="novel.NovelName" />
+                    <div class="form-text">The book title in the EPUBs and Calibre.</div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="author">Author</label>
+                    <input id="author" class="form-control" @bind="novel.Author" />
+                </div>
+                <div class="col-md-8">
+                    <label class="form-label" for="url">First chapter URL</label>
+                    <input id="url" class="form-control" type="url" @bind="novel.URL" />
+                    <div class="form-text">Only the first run starts here; later runs resume from the last saved chapter.</div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="site">Site profile</label>
+                    <select id="site" class="form-select" @bind="novel.Site">
+                        <option value="">(none: set the XPaths below)</option>
+                        @foreach (var site in sites.Stock.Keys) { <option value="@site">@site</option> }
+                    </select>
+                </div>
+                <div class="col-md-8">
+                    <label class="form-label" for="cover">Cover image URL <span class="text-body-secondary">(optional)</span></label>
+                    <input id="cover" class="form-control" type="url" @bind="novel.CoverImageURL" />
+                    <div class="form-text">Empty = a generated text cover.</div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="summary">Summary <span class="text-body-secondary">(optional)</span></label>
+                    <textarea id="summary" class="form-control" rows="3" @bind="novel.Summary"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header">Runs</div>
+            <div class="card-body row g-3">
+                <div class="col-md-3">
+                    <label class="form-label" for="loop">Max new chapters per run</label>
+                    <input id="loop" class="form-control" type="number" min="1" @bind="novel.Loop" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="start">Starting chapter number</label>
+                    <input id="start" class="form-control" type="number" min="0" @bind="novel.StartingChapterNumber" />
+                    <div class="form-text">Used when a title has no number.</div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="min">Min chapter text length</label>
+                    <input id="min" class="form-control" type="number" min="0" @bind="novel.MinChapterTextLength" />
+                    <div class="form-text">Shorter stops the run. 0 = off.</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-check form-switch mt-md-4">
+                        <input id="enabled" class="form-check-input" type="checkbox" @bind="novel.IsEnabled" />
+                        <label class="form-check-label" for="enabled">Enabled (runs with <code>run --enabled</code> and the schedule)</label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input id="upload" class="form-check-input" type="checkbox" @bind="novel.UploadToCalibre" />
+                        <label class="form-check-label" for="upload">Upload changed volumes to Calibre</label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input id="firstonly" class="form-check-input" type="checkbox" @bind="novel.RunFirstChapterOnly" />
+                        <label class="form-check-label" for="firstonly">First chapter only (testing)</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <details class="card mb-3" open="@(novel.Site.Length == 0)">
+            <summary class="card-header">Scraping settings @(novel.Site.Length > 0 ? $"(empty = from the {novel.Site} profile)" : "")</summary>
+            <div class="card-body row g-3">
+                <div class="col-md-4">
+                    <label class="form-label" for="title-xpath">Title XPath</label>
+                    <input id="title-xpath" class="form-control font-monospace" @bind="novel.TitleXPath" placeholder="@Profile?.TitleXPath" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="body-xpath">Body XPath</label>
+                    <input id="body-xpath" class="form-control font-monospace" @bind="novel.BodyXPath" placeholder="@Profile?.BodyXPath" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="next-xpath">Next button XPath</label>
+                    <input id="next-xpath" class="form-control font-monospace" @bind="novel.NextButtonXPath" placeholder="@Profile?.NextButtonXPath" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="locked">Locked selector (CSS)</label>
+                    <input id="locked" class="form-control font-monospace" @bind="novel.LockedSelector" placeholder="@Profile?.LockedSelector" />
+                    <div class="form-text">Matches only on locked/paywalled chapters; the run stops there.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="notready">Not-ready selector (CSS)</label>
+                    <input id="notready" class="form-control font-monospace" @bind="novel.NotReadySelector" placeholder="@Profile?.NotReadySelector" />
+                    <div class="form-text">A loading placeholder; while it matches, the chapter isn't loaded yet.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="excluded">Excluded selectors (CSS, one per line)</label>
+                    <textarea id="excluded" class="form-control font-monospace" rows="3" @bind="excludedText" placeholder="@string.Join("\n", Profile?.ExcludedSelectors ?? Array.Empty<string>())"></textarea>
+                    <div class="form-text">Removed from each chapter. Setting any replaces the profile's list.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="css">CSS for the EPUB</label>
+                    <textarea id="css" class="form-control font-monospace" rows="3" @bind="novel.CSS" placeholder="@Profile?.CSS"></textarea>
+                </div>
+            </div>
+        </details>
+
+        <div class="mb-3">
+            <label class="form-label" for="notes">Notes <span class="text-body-secondary">(one per line; not used by the scraper)</span></label>
+            <textarea id="notes" class="form-control" rows="3" @bind="notesText"></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary">@(IsNew ? "Add novel" : "Save")</button>
+        <a class="btn btn-outline-secondary ms-1" href="@(IsNew ? "" : $"novels/{Uri.EscapeDataString(Id!)}")">Cancel</a>
+        @if (!IsNew) { <span class="small text-body-secondary ms-2">A run already in progress keeps its old settings; changes apply from the next run.</span> }
+    </form>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    private bool IsNew => string.IsNullOrEmpty(Id);
+    private Novel? novel;
+    private NovelEditor? editor;
+    private SiteProfileSet? sites;
+    private NovelSource source;
+    private string excludedText = "";
+    private string notesText = "";
+    private IReadOnlyList<string> problems = Array.Empty<string>();
+    private string? loadError;
+
+    /// <summary>The site profile the novel gets (with any Custom override), shown as placeholders for empty fields.</summary>
+    private SiteProfile? Profile => novel != null && sites != null && novel.Site.Length > 0 && sites.HasSite(novel.Site) ? sites.Effective(novel.Site) : null;
+
+    protected override void OnParametersSet()
+    {
+        var snapshot = Library.Load();
+        if (snapshot.Error != null || snapshot.Sites == null) { loadError = $"Couldn't load the config: {snapshot.Error}"; return; }
+        sites = snapshot.Sites;
+        editor = NovelEditor.ForApp(sites);
+
+        if (IsNew)
+        {
+            novel = new Novel { Loop = 500 };
+            source = NovelSource.None;
+        }
+        else
+        {
+            novel = editor.Load(Id!);
+            if (novel == null) { loadError = $"No novel with NovelIdentifier '{Id}' in the novel list."; return; }
+            source = editor.SourceOf(Id!);
+        }
+        excludedText = string.Join("\n", novel.ExcludedSelectors);
+        notesText = string.Join("\n", novel.Notes);
+    }
+
+    private void Save()
+    {
+        if (novel == null || editor == null) { return; }
+        novel.NovelIdentifier = novel.NovelIdentifier.Trim();
+        novel.URL = novel.URL.Trim();
+        novel.CoverImageURL = novel.CoverImageURL.Trim();
+        novel.ExcludedSelectors = Lines(excludedText).ToArray();
+        novel.Notes = Lines(notesText).ToList();
+
+        problems = editor.Validate(novel, IsNew);
+        if (problems.Count > 0) { return; }
+        try
+        {
+            editor.Save(novel, IsNew);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException)
+        {
+            problems = new[] { ex.Message };
+            return;
+        }
+        Navigation.NavigateTo($"novels/{Uri.EscapeDataString(novel.NovelIdentifier)}");
+    }
+
+    private static IEnumerable<string> Lines(string text) =>
+        text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0);
+}

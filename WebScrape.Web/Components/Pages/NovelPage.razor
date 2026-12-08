@@ -16,7 +16,10 @@ else if (novel == null)
 }
 else
 {
-    <h1 class="h3 mb-0">@(novel.NovelName.Length > 0 ? novel.NovelName : novel.NovelIdentifier)</h1>
+    <div class="d-flex align-items-center">
+        <h1 class="h3 mb-0 me-auto">@(novel.NovelName.Length > 0 ? novel.NovelName : novel.NovelIdentifier)</h1>
+        <a class="btn btn-sm btn-outline-secondary" href="novels/@Uri.EscapeDataString(novel.NovelIdentifier)/edit">Edit</a>
+    </div>
     <p class="text-body-secondary">
         @if (novel.Author.Length > 0) { <span>@novel.Author · </span> }
         @(status?.Site ?? "-")
@@ -107,6 +110,53 @@ else
         </div>
     </div>
 
+    <div class="card mb-3">
+        <div class="card-header d-flex align-items-center">
+            <span class="me-auto">Volumes</span>
+            <span class="small text-body-secondary">Rebuild EPUBs remakes them from saved chapters; then upload the ones you want.</span>
+        </div>
+        @if (volumes.Count == 0)
+        {
+            <div class="card-body small text-body-secondary">No EPUBs built yet.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr><th class="ps-3">File</th><th class="text-end">Size</th><th>Built</th><th></th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var v in volumes)
+                        {
+                            <tr>
+                                <td class="ps-3 small">@v.FileName</td>
+                                <td class="text-end small text-nowrap">@Size(v.Size)</td>
+                                <td class="small text-nowrap">@v.Built.ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>@if (v.Pending) { <span class="badge text-bg-warning">queued</span> }</td>
+                                <td class="text-end text-nowrap pe-3">
+                                    @if (confirmUpload == v.FileName && job == null)
+                                    {
+                                        <span class="small me-1">Upload to Calibre (replaces the same book)?</span>
+                                        <button class="btn btn-sm btn-warning" @onclick="() => UploadVolume(v.FileName, dryRun: false)">Yes</button>
+                                        <button class="btn btn-sm btn-outline-secondary ms-1" @onclick="() => confirmUpload = null">Cancel</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-outline-secondary" disabled="@(job != null)" title="Show what the upload would do, without uploading"
+                                                @onclick="() => UploadVolume(v.FileName, dryRun: true)">Check</button>
+                                        <button class="btn btn-sm btn-outline-warning ms-1" disabled="@(job != null)" title="Upload this volume to Calibre (add, or replace the same title)"
+                                                @onclick="() => confirmUpload = v.FileName">Upload</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
     @if (job != null)
     {
         <h2 class="h5">Live log</h2>
@@ -144,6 +194,8 @@ else
     private RunJob? job;
     private RunResult? lastResult;
     private IReadOnlyList<string> logs = Array.Empty<string>();
+    private IReadOnlyList<VolumeFile> volumes = Array.Empty<VolumeFile>();
+    private string? confirmUpload;
     private string? selectedLog;
     private IReadOnlyList<string> selectedLogLines = Array.Empty<string>();
     private int? maxChapters;
@@ -163,6 +215,7 @@ else
         var wasRunning = job != null;
         job = Runs.ActiveJob(novel.NovelIdentifier);
         lastResult = Runs.History.LastResult(novel.NovelIdentifier);
+        volumes = Volumes.List(NovelStore.RootDirectory, novel.NovelIdentifier);
 
         var newLogs = Runs.History.Logs(novel.NovelIdentifier);
         // Show the newest log by default, and switch to it when a job has just finished.
@@ -197,6 +250,14 @@ else
         message = started == null ? refusal : null;
         Reload();
     }
+
+    private void UploadVolume(string fileName, bool dryRun)
+    {
+        confirmUpload = null;
+        Start(JobKind.Upload, new RunOptions(DryRun: dryRun, Volumes: new[] { fileName }));
+    }
+
+    private static string Size(long bytes) => bytes >= 1024 * 1024 ? $"{bytes / 1024.0 / 1024.0:0.0} MB" : $"{bytes / 1024.0:0} KB";
 
     private void Stop()
     {
