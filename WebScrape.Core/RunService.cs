@@ -209,10 +209,10 @@ namespace WebScrape
         };
 
         /// <summary>
-        /// The ChromeDriver matching installed Chrome, downloaded the first time a run needs it (not at startup). If it
-        /// fails, the next run tries again.
+        /// The ChromeDriver matching installed Chrome, downloaded the first time a run (or a site test) needs it, not at
+        /// startup. If it fails, the next one tries again. Callers use a copy of it (ChromeDriverCopies), never this file.
         /// </summary>
-        private string DriverPath()
+        public string DriverPath()
         {
             lock (_driverLock)
             {
