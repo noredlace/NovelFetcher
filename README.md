@@ -81,6 +81,9 @@ The easiest way is the web UI's "Add novel" form. By hand: novels are listed in 
 - A new site needs a profile: XPaths for the chapter title, the chapter text and the Next button. Add it on the web
   UI's Sites page ("Add site"), which saves it to `novels/sites.json` in the data folder (same format as
   `config/sites.json`; a name can't match a stock site). Stock sites in `config/sites.json` are added in the repo.
+  Before saving, "Test a chapter page" on the same page opens one chapter in Chrome with the settings as typed and
+  shows the title and chapter number it found, how much text it kept, how the text starts and ends, and whether it
+  found Next. It saves nothing and doesn't click Next.
 - If a site changes its layout before the stock profile is fixed, override just the broken fields (Sites page, or by
   hand in `novels/site-overrides.json`) and switch back to the stock profile later:
 

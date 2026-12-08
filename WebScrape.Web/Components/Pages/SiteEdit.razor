@@ -2,6 +2,7 @@
 @page "/sites/{Name}"
 @inject NovelLibrary Library
 @inject NavigationManager Navigation
+@inject SiteTester Tester
 
 <PageTitle>@(IsNew ? "Add site" : Name) · WebScrape</PageTitle>
 
@@ -114,6 +115,55 @@ else if (sites != null && editor != null)
             </div>
         </div>
 
+        <div class="card mb-3">
+            <div class="card-header">Test a chapter page</div>
+            <div class="card-body">
+                <p class="small text-body-secondary mb-2">
+                    Opens one chapter in Chrome with the settings above (saved or not) and shows what a run would read there.
+                    Nothing is saved and Next isn't clicked. Use a chapter that isn't the newest, so there is a Next button.
+                </p>
+                <div class="input-group mb-2">
+                    <input class="form-control" type="url" placeholder="https://site.example/novel/chapter/1" @bind="testUrl" disabled="@testing" />
+                    <button type="button" class="btn btn-outline-primary" disabled="@testing" @onclick="Test">
+                        @if (testing) { <span class="spinner-border spinner-border-sm me-1"></span><span>Testing...</span> } else { <span>Test</span> }
+                    </button>
+                </div>
+                @if (testRefusal != null) { <div class="alert alert-warning py-2 mb-0">@testRefusal</div> }
+                @if (testResult is { } r)
+                {
+                    <div class="alert @(r.Ok ? "alert-success" : r.ChapterLoaded ? "alert-warning" : "alert-danger") py-2">
+                        @if (r.Ok) { <span>Looks good: a run would save this chapter and go on to the next.</span> }
+                        else
+                        {
+                            <ul class="mb-0 ps-3">@foreach (var p in r.Problems) { <li>@p</li> }</ul>
+                        }
+                    </div>
+                    <dl class="row small mb-0">
+                        @if (r.FinalUrl.Length > 0 && r.FinalUrl != r.Url)
+                        {
+                            <dt class="col-sm-3">Ended up at</dt><dd class="col-sm-9 text-break">@r.FinalUrl</dd>
+                        }
+                        <dt class="col-sm-3">Page</dt><dd class="col-sm-9">@r.PageTitle</dd>
+                        @if (r.ChapterLoaded)
+                        {
+                            <dt class="col-sm-3">Chapter title</dt>
+                            <dd class="col-sm-9">@r.ChapterTitle <span class="text-body-secondary">(chapter @(r.ChapterNumber?.ToString() ?? "number not found"))</span></dd>
+                            <dt class="col-sm-3">Text kept</dt>
+                            <dd class="col-sm-9">@r.KeptTextLength chars <span class="text-body-secondary">(@r.HiddenRemoved hidden element(s) with @r.HiddenTextLength chars removed)</span></dd>
+                            <dt class="col-sm-3">Starts with</dt><dd class="col-sm-9"><div class="border rounded p-2 bg-body-tertiary" style="white-space: pre-wrap">@r.Preview</div></dd>
+                            <dt class="col-sm-3">Ends with</dt><dd class="col-sm-9"><div class="border rounded p-2 bg-body-tertiary" style="white-space: pre-wrap">@r.Ending</div></dd>
+                            <dt class="col-sm-3">Next button</dt>
+                            <dd class="col-sm-9 text-break">
+                                @if (r.NextFound) { <span>found: "@r.NextText"</span> @if (r.NextHref.Length > 0) { <span class="text-body-secondary"> → @r.NextHref</span> } }
+                                else { <span>not found</span> }
+                            </dd>
+                            @if (r.Locked) { <dt class="col-sm-3">Locked</dt><dd class="col-sm-9">yes (the locked selector matches)</dd> }
+                        }
+                    </dl>
+                }
+            </div>
+        </div>
+
         <div class="mb-3">
             <label class="form-label" for="notes">Notes <span class="text-body-secondary">(one per line)</span></label>
             <textarea id="notes" class="form-control" rows="3" @bind="f.Notes"></textarea>
@@ -146,6 +196,10 @@ else if (sites != null && editor != null)
     private string? staleNote;
     private string? loadError;
     private IReadOnlyList<string> problems = Array.Empty<string>();
+    private string testUrl = "";
+    private bool testing;
+    private PageTestResult? testResult;
+    private string? testRefusal;
 
     protected override void OnParametersSet()
     {
@@ -228,6 +282,44 @@ else if (sites != null && editor != null)
             return;
         }
         Navigation.NavigateTo("sites");
+    }
+
+    /// <summary>The profile the form describes right now (unsaved edits included): for a stock site, what Default/Custom would give.</summary>
+    private SiteProfile CurrentProfile()
+    {
+        var excluded = Lines(f.Excluded);
+        if (IsStock && stock != null)
+        {
+            if (mode == OverrideMode.Default) { return stock; }
+            return new SiteProfile
+            {
+                Version = stock.Version,
+                TitleXPath = OrNull(f.Title) ?? stock.TitleXPath, BodyXPath = OrNull(f.Body) ?? stock.BodyXPath,
+                NextButtonXPath = OrNull(f.Next) ?? stock.NextButtonXPath, LockedSelector = OrNull(f.Locked) ?? stock.LockedSelector,
+                NotReadySelector = OrNull(f.NotReady) ?? stock.NotReadySelector, CSS = OrNull(f.Css) ?? stock.CSS,
+                ExcludedSelectors = excluded.Length > 0 ? excluded : stock.ExcludedSelectors,
+            };
+        }
+        return new SiteProfile
+        {
+            TitleXPath = f.Title.Trim(), BodyXPath = f.Body.Trim(), NextButtonXPath = f.Next.Trim(),
+            LockedSelector = f.Locked.Trim(), NotReadySelector = f.NotReady.Trim(), CSS = f.Css, ExcludedSelectors = excluded,
+        };
+    }
+
+    private async Task Test()
+    {
+        testing = true;
+        testResult = null;
+        testRefusal = null;
+        try
+        {
+            (testResult, testRefusal) = await Tester.TestAsync(CurrentProfile(), testUrl);
+        }
+        finally
+        {
+            testing = false;
+        }
     }
 
     private static string? OrNull(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

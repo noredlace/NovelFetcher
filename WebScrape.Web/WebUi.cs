@@ -21,8 +21,11 @@ namespace WebScrape
 
             builder.Services.AddRazorComponents().AddInteractiveServerComponents();
             builder.Services.AddSingleton<NovelLibrary>();
-            builder.Services.AddSingleton(_ => new RunService(
-                new NovelJobRunner(),
+            builder.Services.AddSingleton<NovelJobRunner>();
+            // Site tests open Chrome too; they share the runner's ChromeDriver download (each uses its own copy).
+            builder.Services.AddSingleton(sp => new SiteTester(sp.GetRequiredService<NovelJobRunner>().DriverPath));
+            builder.Services.AddSingleton(sp => new RunService(
+                sp.GetRequiredService<NovelJobRunner>(),
                 new FileRunHistory(NovelStore.RootDirectory),
                 echo: new ConsoleScrapeLog())); // job lines also go to the console, as with the CLI
 
