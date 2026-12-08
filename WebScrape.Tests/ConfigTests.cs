@@ -46,6 +46,32 @@ public class VolumeTests
     {
         Assert.Equal((first, last), EpubBuilder.RangeOf(bucket));
     }
+
+    private static List<ChapterRecord> Saved(params int[] numbers) => numbers.Select(n => new ChapterRecord { Number = n }).ToList();
+
+    [Fact]
+    public void ChapterZero_IsBuiltIntoVolumeOne()
+    {
+        // Bug found 2026-12-07 on Asura Scans: chapter 0 was put in bucket 0 but filtered out by the 1 - 100 range,
+        // so a prologue numbered 0 never made it into an EPUB (and a volume with only chapter 0 wasn't built at all).
+        Assert.Equal(new[] { 0 }, EpubBuilder.ChaptersIn(Saved(0), 0).Select(c => c.Number));
+        Assert.Equal(new[] { 0, 1, 2 }, EpubBuilder.ChaptersIn(Saved(2, 0, 1, 101), 0).Select(c => c.Number));
+        Assert.Equal(new[] { 101 }, EpubBuilder.ChaptersIn(Saved(2, 0, 1, 101), 1).Select(c => c.Number));
+    }
+
+    [Fact]
+    public void Fullness_DescribesThePartAndTheWhole()
+    {
+        var day = new DateTime(2026, 12, 7);
+        Assert.Equal("Chapters 501–503 of 501–600 (3 of 100). Last updated 2026-12-07.",
+            EpubBuilder.Fullness(Saved(501, 502, 503), 5, day));
+        Assert.Equal("Chapters 1–100 (complete, 100 chapters). Last updated 2026-12-07.",
+            EpubBuilder.Fullness(Saved(Enumerable.Range(1, 100).ToArray()), 0, day));
+        Assert.Equal("Chapters 0–100 (complete, 101 chapters). Last updated 2026-12-07.",
+            EpubBuilder.Fullness(Saved(Enumerable.Range(0, 101).ToArray()), 0, day));
+        Assert.Equal("Chapters 0–0 of 1–100 (1 of 100). Last updated 2026-12-07.",
+            EpubBuilder.Fullness(Saved(0), 0, day));
+    }
 }
 
 public class SiteProfileTests

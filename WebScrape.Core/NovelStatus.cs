@@ -56,7 +56,7 @@ namespace WebScrape
                 r.Enabled ? "yes" : "no",
                 r.Site,
                 r.ChaptersSaved.ToString(),
-                r.LastChapter > 0 ? r.LastChapter.ToString() : "-",
+                r.ChaptersSaved > 0 ? r.LastChapter.ToString() : "-",
                 r.LastRun?.ToString("yyyy-MM-dd HH:mm") ?? "never",
                 r.Upload ? "yes" : "no",
                 r.PendingUploads > 0 ? r.PendingUploads.ToString() : "-",

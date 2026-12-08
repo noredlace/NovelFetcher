@@ -145,6 +145,22 @@ public class NovelStatusTests : IDisposable
     }
 
     [Fact]
+    public void ANovelAtChapterZero_ShowsZero_NotNoProgress()
+    {
+        var state = new NovelState { NovelIdentifier = "Asura" };
+        Assert.False(state.HasProgress);
+        new NovelStore("Asura", _root).SaveChapter(state, 0, "Chapter 0 - Prologue", "https://example.com/chapter/0", "<p>x</p>");
+        Assert.True(state.HasProgress); // a run resumes from chapter 0 instead of starting over
+        SaveState("Asura", state);
+
+        var rows = NovelStatus.For(new[] { new Novel { NovelIdentifier = "Asura" } }, Sites(), _root);
+
+        Assert.Equal(1, rows[0].ChaptersSaved);
+        Assert.Equal(0, rows[0].LastChapter);
+        Assert.Matches(@"Asura\s.*\s0\s", NovelStatus.Table(rows));
+    }
+
+    [Fact]
     public void ShowsTheLastResult()
     {
         new FileRunHistory(_root).SaveResult(new RunResult

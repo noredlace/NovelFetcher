@@ -19,6 +19,23 @@ namespace WebScrape
 
         public static (int First, int Last) RangeOf(int bucket) => (bucket * BucketSize + 1, (bucket + 1) * BucketSize);
 
+        /// <summary>
+        /// The saved chapters that go in a bucket, in order. Uses BucketOf, so volume 1 also gets a chapter 0 (a prologue
+        /// numbered 0, e.g. Asura Scans) even though its title range is 1 - 100.
+        /// </summary>
+        public static List<ChapterRecord> ChaptersIn(IEnumerable<ChapterRecord> saved, int bucket) =>
+            saved.Where(c => BucketOf(c.Number) == bucket).OrderBy(c => c.Number).ToList();
+
+        /// <summary>The "how full is this volume" line for the description (chapters must be ChaptersIn's result, not empty).</summary>
+        public static string Fullness(IReadOnlyList<ChapterRecord> chapters, int bucket, DateTime updated)
+        {
+            var (first, last) = RangeOf(bucket);
+            var inRange = chapters.Count(c => c.Number >= first && c.Number <= last);
+            return inRange == BucketSize
+                ? $"Chapters {chapters[0].Number}–{last} (complete, {chapters.Count} chapters). Last updated {updated:yyyy-MM-dd}."
+                : $"Chapters {chapters[0].Number}–{chapters[^1].Number} of {first}–{last} ({chapters.Count} of {BucketSize}). Last updated {updated:yyyy-MM-dd}.";
+        }
+
         /// <summary>Rebuild the given buckets; returns the paths of the EPUBs written.</summary>
         public static List<string> BuildBuckets(Novel novel, NovelStore store, NovelState state, IEnumerable<int> buckets, IScrapeLog log)
         {
@@ -39,7 +56,7 @@ namespace WebScrape
         private static string? BuildBucket(Novel novel, NovelStore store, NovelState state, int bucket, IScrapeLog log)
         {
             var (first, last) = RangeOf(bucket);
-            var chapters = state.Chapters.Where(c => c.Number >= first && c.Number <= last).OrderBy(c => c.Number).ToList();
+            var chapters = ChaptersIn(state.Chapters, bucket);
             if (chapters.Count == 0) { return null; }
 
             var volume = bucket + 1;
@@ -63,10 +80,7 @@ namespace WebScrape
             }
 
             // Description: how full the bucket is, so a partly filled "(501 - 600)" is clear in Calibre.
-            var lastSaved = chapters[^1].Number;
-            var fullness = chapters.Count == BucketSize
-                ? $"Chapters {first}–{last} (complete, {BucketSize} chapters). Last updated {DateTime.Now:yyyy-MM-dd}."
-                : $"Chapters {chapters[0].Number}–{lastSaved} of {first}–{last} ({chapters.Count} of {BucketSize}). Last updated {DateTime.Now:yyyy-MM-dd}.";
+            var fullness = Fullness(chapters, bucket, DateTime.Now);
             var description = string.IsNullOrWhiteSpace(novel.Summary) ? fullness : novel.Summary.Trim() + "\n\n" + fullness;
 
             // QuickEPUB closes the stream it exports to, so copy the bytes into a fresh, writable stream.
