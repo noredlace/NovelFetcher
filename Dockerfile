@@ -21,7 +21,10 @@ COPY WebScrape.Core/ WebScrape.Core/
 COPY WebScrape.Web/ WebScrape.Web/
 COPY config/novels.json config/sites.json config/
 # linux-x64 only: without it the publish carries every OS's native libraries (~420 MB of Windows/macOS files).
-RUN dotnet publish WebScrape.Web/WebScrape.Web.csproj -c Release -r linux-x64 --self-contained false -o /app --no-restore
+# No --no-restore: the SDK only adds the package with Blazor's own script (_framework/blazor.web.js) once it sees the
+# .razor files, which the restore above can't (only the project files are copied by then). Without it the pages load
+# but no button works (found on Unraid, 2026-12-08). The restore above still caches the other packages.
+RUN dotnet publish WebScrape.Web/WebScrape.Web.csproj -c Release -r linux-x64 --self-contained false -o /app
 
 FROM ${BASE_IMAGE}
 WORKDIR /app
