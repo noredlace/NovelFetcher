@@ -6,7 +6,9 @@ namespace WebScrape.Tests;
 
 /// <summary>
 /// Phase 1d: the novel list and site profiles moved from C# (NovelCollection.cs, SiteProfile.cs) to config/novels.json
-/// and config/sites.json. These prove nothing was lost, field by field, against frozen copies of the old C#.
+/// and config/sites.json. The site profiles are still checked field by field against frozen copies of the old C#.
+/// The novel list was compared the same way until 2026-12-07, when it was trimmed to the novels that work (it's the
+/// starter set for a fresh install now, ADR 0010); the frozen novel list stays in Legacy/ for reference.
 /// </summary>
 public class MigrationTests
 {
@@ -26,54 +28,6 @@ public class MigrationTests
         return obj;
     }
 
-    /// <summary>
-    /// Novels deliberately removed from config/novels.json since the move (the user asked). Every other novel from the
-    /// old C# list must still be there, unchanged and in order; novels and sites added later are fine.
-    /// </summary>
-    private static readonly string[] RemovedNovels =
-    {
-        "RegressorsTale", // 2026-12-07: wetriedtls, never scraped; replaced by RegressorsTaleOfCultivation on Asura Scans
-    };
-
-    /// <summary>The old C# novels that should still be in the stock list.</summary>
-    private static List<Novel> KeptLegacyNovels() =>
-        new LegacyNovelCollection().Novels.Where(n => !RemovedNovels.Contains(n.NovelIdentifier)).ToList();
-
-    /// <summary>The stock novels that came from the old C# list (drops ones added since), in file order.</summary>
-    private static List<Novel> FromLegacy(List<Novel> stock)
-    {
-        var legacyIds = new LegacyNovelCollection().Novels.Select(n => n.NovelIdentifier).ToHashSet();
-        return stock.Where(n => legacyIds.Contains(n.NovelIdentifier)).ToList();
-    }
-
-    [Fact]
-    public void RemovedNovels_WereInTheOldList_AndAreGone()
-    {
-        var legacyIds = new LegacyNovelCollection().Novels.Select(n => n.NovelIdentifier).ToList();
-        var stockIds = TestConfig.StockNovelsRaw().Select(n => n.NovelIdentifier).ToList();
-        foreach (var id in RemovedNovels)
-        {
-            Assert.Contains(id, legacyIds);
-            Assert.DoesNotContain(id, stockIds);
-        }
-    }
-
-    [Fact]
-    public void StockNovels_MatchTheOldCSharpList_FieldByField()
-    {
-        var json = FromLegacy(TestConfig.StockNovelsRaw());
-        var legacy = KeptLegacyNovels();
-
-        Assert.Equal(legacy.Count, json.Count);
-        for (var i = 0; i < legacy.Count; i++)
-        {
-            var expected = Fields(legacy[i], nameof(Novel.Notes));
-            var actual = Fields(json[i], nameof(Novel.Notes));
-            Assert.True(JToken.DeepEquals(expected, actual),
-                $"Novel #{i} '{legacy[i].NovelIdentifier}' differs.\nC#:   {expected}\nJSON: {actual}");
-        }
-    }
-
     [Fact]
     public void StockSites_MatchTheOldCSharpProfiles()
     {
@@ -88,19 +42,18 @@ public class MigrationTests
     }
 
     [Fact]
-    public void WhatTheAppRuns_IsUnchanged()
+    public void TheStarterNovelList_LoadsWithKnownSites()
     {
-        // Old: C# novels with C# profiles applied. New: JSON novels with JSON profiles applied (no local files).
-        var legacy = KeptLegacyNovels();
-        foreach (var novel in legacy.Where(n => n.Site.Length > 0)) { novel.ApplySiteProfile(LegacySiteProfiles.All[novel.Site]); }
-        var current = FromLegacy(TestConfig.StockNovels());
-
-        Assert.Equal(legacy.Count, current.Count);
-        for (var i = 0; i < legacy.Count; i++)
+        // config/novels.json is the starter set for a fresh install (2026-12-07: trimmed to the novels that work;
+        // the old C# list's other entries are in git history). Each must load with a stock site profile.
+        var novels = TestConfig.StockNovels();
+        Assert.NotEmpty(novels);
+        Assert.All(novels, n =>
         {
-            Assert.True(JToken.DeepEquals(Fields(legacy[i], nameof(Novel.Notes)), Fields(current[i], nameof(Novel.Notes))),
-                $"Novel #{i} '{legacy[i].NovelIdentifier}' runs differently after the move.");
-        }
+            Assert.NotEqual("", n.NovelIdentifier);
+            Assert.True(TestConfig.StockSites().HasSite(n.Site), $"{n.NovelIdentifier} uses an unknown site '{n.Site}'");
+            Assert.NotEqual("", n.TitleXPath); // filled in from the profile
+        });
     }
 
     [Fact]
@@ -117,7 +70,6 @@ public class MigrationTests
     {
         var byId = TestConfig.StockNovelsRaw().ToDictionary(n => n.NovelIdentifier);
         Assert.Contains(byId["AbsoluteRegression"].Notes, n => n.Contains("/absolute-regression/800"));
-        Assert.Contains(byId["LightningIsTheOnlyWay"].Notes, n => n.Contains("chapter-1-30041322"));
         Assert.Contains(byId["MagicAcademysGeniusBlinker"].Notes, n => n.Contains("tab=2&sort=desc"));
         Assert.Contains(TestConfig.StockSites().Stock["Fenrirealm"].Notes, n => n.Contains("div[6]/button[2]"));
     }
