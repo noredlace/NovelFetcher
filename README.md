@@ -45,6 +45,9 @@ and Upload button each (to re-upload any volume by hand, e.g. after a rebuild), 
 logs of earlier runs. "Add novel" and each novel's Edit button open a form for the novel's settings; it saves to the local
 `novels/novels.json` (see below), never to `config/novels.json`.
 
+The Settings page holds the daily schedule (on/off and the time; the scheduler itself comes in phase 5) and shows
+the Calibre settings and folders in use.
+
 It has no login and is meant for this PC and the home network only. It listens on localhost unless told otherwise:
 `serve --urls http://0.0.0.0:5080` makes it reachable from the network (for remote access, use a VPN, never port
 forwarding). Closing it (Ctrl+C) stops running jobs after their chapter in progress.
