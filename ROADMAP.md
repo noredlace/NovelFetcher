@@ -71,7 +71,9 @@ access via VPN). Plain Bootstrap.
 - ~~3d: sites~~ done 2026-12-07: Sites page (stock and your own sites, overrides, novels using each); add/edit your
   own sites (`novels/sites.json`, made in the UI); Default/Custom override of a stock site with the stock values shown
   beside yours. Test a chapter page with the form's settings (title, number, kept text, start/end, Next; saves
-  nothing). Next: settings.
+  nothing).
+- ~~3e: settings~~ done 2026-12-07: the daily schedule (on/off + time, `novels/settings.json`), Calibre and folders
+  shown read-only. Phase 3 done; editing the Calibre login in the UI is left for later (needs a decision).
 
 - Novel list with status (idle / running / stopped with the reason, e.g. login wall or layout change), last run,
   next scheduled run; Run, Rebuild EPUBs and Upload pending buttons. Failed runs show here, no notifications.
