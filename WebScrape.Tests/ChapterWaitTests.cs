@@ -20,6 +20,61 @@ public class ChapterWaitTests
         return (result, reads, clock);
     }
 
+    /// <summary>Like Run, plus a locked check that turns true from the `lockedFromRead`-th read on (1-based; 0 = never).</summary>
+    private static (WaitResult Result, TimeSpan Waited) RunWithLock(PageSnapshot? previous, int lockedFromRead, params PageSnapshot?[] pages)
+    {
+        var reads = 0;
+        var clock = TimeSpan.Zero;
+        PageSnapshot? Read() => pages[Math.Min(reads++, pages.Length - 1)];
+        var result = ChapterWait.WaitForChapter(Read, previous, Timeout, Poll, d => clock += d, () => clock,
+            isLocked: () => lockedFromRead > 0 && reads >= lockedFromRead);
+        return (result, clock);
+    }
+
+    [Fact]
+    public void ALockedPageWithNoChapterText_StopsTheWaitAtOnce_InsteadOfTimingOut()
+    {
+        // Asura: after Next, the old chapter goes away and an unlock screen (no title, no paragraphs) appears.
+        var (result, waited) = RunWithLock(Chapter1, lockedFromRead: 3, Chapter1, null, null);
+        Assert.Equal(WaitOutcome.Locked, result.Outcome);
+        Assert.Null(result.Snapshot);
+        Assert.True(waited < TimeSpan.FromSeconds(1), $"waited {waited}");
+    }
+
+    [Fact]
+    public void ALockedTeaser_IsLocked_WithItsTitle()
+    {
+        // Jadescrolls: a locked chapter shows its title and a short teaser.
+        var teaser = new PageSnapshot("Chapter 503 Trial", 100, 9);
+        var (result, _) = RunWithLock(Chapter1, lockedFromRead: 1, teaser, teaser);
+        Assert.Equal(WaitOutcome.Locked, result.Outcome);
+        Assert.Equal(teaser, result.Snapshot);
+    }
+
+    [Fact]
+    public void ALockedMarker_DoesntCountWhileTheOldChapterIsStillShown()
+    {
+        // Right after Next the page we left is still there; a match then isn't about the next chapter yet.
+        var (result, _) = RunWithLock(Chapter1, lockedFromRead: 1, Chapter1, Chapter1, Chapter2, Chapter2);
+        Assert.Equal(WaitOutcome.Locked, result.Outcome);
+        Assert.Equal(Chapter2, result.Snapshot); // only once the new page showed
+    }
+
+    [Fact]
+    public void WithoutALockedCheck_ANeverLoadingPage_IsStillMissing()
+    {
+        var (result, waited) = RunWithLock(Chapter1, lockedFromRead: 0, new PageSnapshot?[] { null });
+        Assert.Equal(WaitOutcome.Missing, result.Outcome);
+        Assert.True(waited >= Timeout);
+    }
+
+    [Theory]
+    [InlineData("Chapter 121 - The Price", 120, "chapter 121 'Chapter 121 - The Price' is locked (u).")]
+    [InlineData(null, 120, "chapter 121 is locked (u).")]
+    [InlineData(null, null, "the next chapter is locked (u).")]
+    public void TheLockedMessage_NamesTheChapter(string? title, int? previous, string start) =>
+        Assert.StartsWith(start, Novel.LockedMessage(title == null ? null : new PageSnapshot(title, 10, 1), previous, "u"));
+
     [Fact]
     public void FirstPage_ReadyOnceTheSameSnapshotIsSeenTwice()
     {
