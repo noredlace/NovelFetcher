@@ -31,16 +31,18 @@
     ]
   },
   "AsuraScans": {
-    "Version": 20261207,
+    "Version": 20261208,
     "TitleXPath": "//main//h1",
     "BodyXPath": "//div[p[@data-para]]",
     "NextButtonXPath": "//a[contains(@href,'/chapter/')][normalize-space()='Next']",
     "ExcludedSelectors": [ ":scope > :not(p)" ],
+    "LockedSelector": "img[src$=\"/images/shard.webp\"]",
     "Notes": [
       "Novel chapters (asurascans.com/novels/<slug>/chapter/<n>) are server-rendered: an h1 'Chapter N - Title', then one div whose direct children are <p data-para=\"0\">... paragraphs, a '====' span, an 'End of Chapter N' line and the Previous/Next links",
       "ExcludedSelectors keeps only the paragraphs (drops the h1, the '====' line, the end marker and the navigation)",
       "Next is the footer link whose text is just 'Next' (the bigger card above it also links to the next chapter but includes its title); the last chapter shows 'No next chapter' and has no link",
-      "Checked against chapters 0, 1 and 861 with plain HTTP on 2026-12-07"
+      "Checked against chapters 0, 1 and 861 with plain HTTP on 2026-12-07",
+      "LockedSelector (2026-12-08): locked (paid) chapters show a 'shard' unlock screen drawn in the browser, with no title or paragraphs; the page's data says isLocked/shardCost and the tab title is 'Premium | Asura Scans'. Found on Noble Lady chapter 121; runs now stop there at once"
     ]
   }
 }
