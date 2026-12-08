@@ -27,7 +27,6 @@ namespace WebScrape
     {
         /// <summary>The identifier is the novel's folder name under novels/, so keep it to plain letters, digits, - and _.</summary>
         private static readonly Regex IdentifierPattern = new("^[A-Za-z0-9][A-Za-z0-9_-]*$");
-        private static readonly object FileLock = new();
 
         private readonly string _stockPath;
         private readonly string _localPath;
@@ -86,7 +85,7 @@ namespace WebScrape
 
             if (novel.Site.Length > 0)
             {
-                if (!_sites.HasSite(novel.Site)) { problems.Add($"Site '{novel.Site}' isn't a known site profile ({string.Join(", ", _sites.Stock.Keys)})."); }
+                if (!_sites.HasSite(novel.Site)) { problems.Add($"Site '{novel.Site}' isn't a known site profile ({string.Join(", ", _sites.Names)})."); }
             }
             else
             {
@@ -107,11 +106,9 @@ namespace WebScrape
             var problems = Validate(novel, isNew);
             if (problems.Count > 0) { throw new InvalidOperationException(string.Join(" ", problems)); }
 
-            lock (FileLock)
+            ConfigJson.Update(_localPath, current =>
             {
-                var entries = File.Exists(_localPath)
-                    ? JArray.Parse(File.ReadAllText(_localPath))
-                    : new JArray();
+                var entries = current != null ? JArray.Parse(current) : new JArray();
 
                 var entry = ToJson(novel);
                 var index = entries.Children<JObject>().ToList()
@@ -126,12 +123,8 @@ namespace WebScrape
                     throw new InvalidOperationException($"{_localPath} would have more than one novel with NovelIdentifier '{novel.NovelIdentifier}'.");
                 }
 
-                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_localPath))!);
-                var temp = _localPath + ".tmp";
-                File.WriteAllText(temp, json);
-                if (File.Exists(_localPath)) { File.Copy(_localPath, _localPath + ".bak", overwrite: true); }
-                File.Move(temp, _localPath, overwrite: true);
-            }
+                return json;
+            });
         }
 
         /// <summary>The novel as a JSON entry, leaving out fields that are at their defaults (NovelIdentifier is always written).</summary>
