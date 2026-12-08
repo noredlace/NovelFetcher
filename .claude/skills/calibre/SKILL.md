@@ -27,7 +27,7 @@ copy of the server — **never write to the local library.**
 2. **Read-only lookups** with `D:\Calibre\calibredb.exe` against `http://192.168.50.240:9081/#books`:
    `list`, `search`, `show_metadata`, `list_categories`. The server now requires a login and Claude can't
    read the password, so direct lookups fail with "A username and password is required". To check whether
-   a book exists, use `upload-file "<path>" --dry-run` (the app logs in from `config/calibre.json`).
+   a book exists, use `upload-file "<path>" --dry-run` (the app logs in with the connection saved on its Settings page).
 
 ## Not allowed (blocked in `.claude/settings.json`; don't try to work around it)
 
@@ -44,13 +44,19 @@ Calibre, or to explicitly approve a specific new capability.
 
 ## Settings and login
 
-The app reads the server address, library and login from `config/calibre.json` (git-ignored; the
-template is `config/calibre.example.json`). Environment variables (`CALIBRE_SERVER_URL`, `CALIBRE_LIBRARY`,
-`CALIBRE_USERNAME`, `CALIBRE_PASSWORD`, `CALIBREDB_PATH`) override it.
+The user sets the server address, library and login on the web UI's Settings page. The app keeps them in its
+database (`calibre_settings` table, password encrypted with ASP.NET Data Protection, keys in the data folder's
+`keys` folder; ADR 0010). Environment variables (`CALIBRE_SERVER_URL`, `CALIBRE_LIBRARY`, `CALIBRE_USERNAME`,
+`CALIBRE_PASSWORD`, `CALIBREDB_PATH`) win over the saved values. The old git-ignored Calibre config file in
+`config/` is imported once and then no longer read.
 
-- **Claude must not read or edit `config/calibre.json`**: it holds the user's password, and reading or
-  editing it is blocked. The user fills it in. To check settings, run `upload-file "<path>" --dry-run`: it shows the
-  server, library, username and whether a password is set, without showing the password.
+- **Claude must not read the Calibre login**: never query the `calibre_settings` table, read the keys folder,
+  decrypt the password, or read or edit the old Calibre config file. Commands naming them are blocked. The user
+  fills in the login. To check settings, run `upload-file "<path>" --dry-run`: it shows the server, library,
+  username and whether a password is set, without showing the password. When loading the Settings page to check
+  it, set dummy `CALIBRE_*` environment variables or only look at labels, never the field values.
+- Editing `WebScrape.Core/CalibreSettingsStore.cs` or `WebScrape.Web/SecretProtector.cs` (where the login is
+  stored and encrypted) needs the user's OK, like the uploader.
 - The server refuses uploads from other machines without a login ("Forbidden"). The login needs a Calibre
   user with "Allow making changes via the Content server".
 - Never put credentials in commands, commit them, or copy them into other files.
