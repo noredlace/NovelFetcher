@@ -22,6 +22,7 @@
 - The low-visible-text warning (`keptTextLength < 500`) hasn't been triggered yet.
 
 ## Done
+- 2026-12-08: Phase 4 running on Unraid: pages, Run, Check and upload work in the container (after the fix below). Moving from the PC: the Windows `keys/` can't be used on Linux, so the Calibre password is entered again; `docs/unraid.md` says so now.
 - 2026-12-08: Fixed the Docker image's dead buttons: the Dockerfile restored packages before the .razor files were copied, so the SDK left out the package with Blazor's own script (`_framework/blazor.web.js` was 404) and nothing clickable worked (pages still loaded). The publish now restores again after the source is in. Found on Unraid; checked locally: the script and the live connection answer.
 - 2026-12-08: Renamed to NovelFetcher (repo, Docker images `novelfetcher` / `novelfetcher-base`, UI title, template, docs); code namespace, project/DLL names and the Data Protection application name stay `WebScrape`.
 - 2026-12-08: Phase 4b, publishing and Unraid: `.github/workflows/docker.yml` publishes to Docker Hub after Tests pass on master (tools image only when docker/base changes, monthly or on request; app every time, `latest` + `sha-<commit>`), user name from the `DOCKER_USERNAME` secret. Unraid template with placeholders and `docs/unraid.md` (template or manual setup, data path off `/mnt/user`, Calibre on the Settings page, moving from the PC, updates, rollback). Removed the Calibre server's LAN address from the repo's current files (skill, TODO); the example config uses localhost.
