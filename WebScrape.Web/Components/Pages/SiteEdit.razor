@@ -16,7 +16,9 @@ else if (sites != null && editor != null)
 {
     @if (IsStock)
     {
-        <h1 class="h3">@Name <span class="badge badge-neutral border fs-6 align-middle">stock</span></h1>
+        <FormBar FormId="site-form" CancelHref="sites" ProblemCount="problems.Count">
+            <Title>@Name <span class="badge badge-neutral border fs-6 align-middle">stock</span></Title>
+        </FormBar>
         <p class="small text-body-secondary">
             The stock profile (version @SiteVersion.Format(stock!.Version)) comes with the app and can't be edited here. To fix a
             broken field until it's updated, set your own value below and choose <b>Custom</b>; empty fields follow the stock profile.
@@ -37,7 +39,9 @@ else if (sites != null && editor != null)
     }
     else
     {
-        <h1 class="h3">@(IsNew ? "Add site" : Name) @if (!IsNew) { <span class="badge badge-neutral border fs-6 align-middle">your site</span> }</h1>
+        <FormBar FormId="site-form" CancelHref="sites" ProblemCount="problems.Count" SubmitText="@(IsNew ? "Add site" : "Save")">
+            <Title>@(IsNew ? "Add site" : Name) @if (!IsNew) { <span class="badge badge-neutral border fs-6 align-middle">your site</span> }</Title>
+        </FormBar>
         <p class="small text-body-secondary">
             For a site the app doesn't know yet. Open a chapter in Chrome, right-click the title / the chapter text / the Next
             button and choose Inspect to find them. Saved in the app's database; the version is set to today's date.
@@ -52,7 +56,7 @@ else if (sites != null && editor != null)
         </div>
     }
 
-    <form @onsubmit="Save">
+    <form id="site-form" @onsubmit="Save">
         @if (IsNew)
         {
             <div class="mb-3 col-md-4">
@@ -169,9 +173,7 @@ else if (sites != null && editor != null)
             <textarea id="notes" class="form-control" rows="3" @bind="f.Notes"></textarea>
         </div>
 
-        <button type="submit" class="btn btn-primary">@(IsNew ? "Add site" : "Save")</button>
-        <a class="btn btn-outline-secondary ms-1" href="sites">Cancel</a>
-        <span class="small text-body-secondary ms-2">Runs already in progress keep the old settings.</span>
+        <p class="small text-body-secondary mb-0">Runs already in progress keep the old settings.</p>
     </form>
 }
 

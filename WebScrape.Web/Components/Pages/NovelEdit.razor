@@ -17,7 +17,10 @@
 }
 else if (novel != null && editor != null && sites != null)
 {
-    <h1 class="h3">@(IsNew ? "Add novel" : $"Edit {novel.NovelName}")</h1>
+    <FormBar FormId="novel-form" ProblemCount="problems.Count" SubmitText="@(IsNew ? "Add novel" : "Save")"
+             CancelHref="@(IsNew ? "" : $"novels/{Uri.EscapeDataString(Id!)}")">
+        <Title>@(IsNew ? "Add novel" : $"Edit {novel.NovelName}")</Title>
+    </FormBar>
 
     @if (problems.Count > 0)
     {
@@ -27,7 +30,7 @@ else if (novel != null && editor != null && sites != null)
         </div>
     }
 
-    <form @onsubmit="Save">
+    <form id="novel-form" @onsubmit="Save">
         <div class="card mb-3">
             <div class="card-header">Novel</div>
             <div class="card-body row g-3">
@@ -146,9 +149,7 @@ else if (novel != null && editor != null && sites != null)
             <textarea id="notes" class="form-control" rows="3" @bind="notesText"></textarea>
         </div>
 
-        <button type="submit" class="btn btn-primary">@(IsNew ? "Add novel" : "Save")</button>
-        <a class="btn btn-outline-secondary ms-1" href="@(IsNew ? "" : $"novels/{Uri.EscapeDataString(Id!)}")">Cancel</a>
-        @if (!IsNew) { <span class="small text-body-secondary ms-2">A run already in progress keeps its old settings; changes apply from the next run.</span> }
+        @if (!IsNew) { <p class="small text-body-secondary mb-0">A run already in progress keeps its old settings; changes apply from the next run.</p> }
     </form>
 }
 
