@@ -20,22 +20,30 @@ else if (sites != null && editor != null)
             <Title>@Name <span class="badge badge-neutral border fs-6 align-middle">stock</span></Title>
         </FormBar>
         <p class="small text-body-secondary">
-            The stock profile (version @SiteVersion.Format(stock!.Version)) comes with the app and can't be edited here. To fix a
-            broken field until it's updated, set your own value below and choose <b>Custom</b>; empty fields follow the stock profile.
-            <b>Default</b> uses the stock profile and keeps your values for later. Saved in the app's database.
+            A stock site comes with the app (this profile: version @SiteVersion.Format(stock!.Version)) and is updated with it.
+            If the site changes before an update fixes it, switch to <b>Custom</b> and change just the broken fields; empty ones keep
+            following the stock profile. Switch back to <b>Default</b> once the stock profile works again: your custom values are kept
+            for next time. The Sites list can switch between them too.
         </p>
         @if (staleNote != null) { <div class="alert alert-warning py-2">@staleNote</div> }
 
         <div class="mb-3">
             <div class="form-check form-check-inline">
                 <input class="form-check-input" type="radio" id="mode-default" name="mode" checked="@(mode == OverrideMode.Default)" @onchange="() => mode = OverrideMode.Default" />
-                <label class="form-check-label" for="mode-default">Default (stock profile)</label>
+                <label class="form-check-label" for="mode-default">Default: use the stock profile</label>
             </div>
             <div class="form-check form-check-inline">
                 <input class="form-check-input" type="radio" id="mode-custom" name="mode" checked="@(mode == OverrideMode.Custom)" @onchange="() => mode = OverrideMode.Custom" />
-                <label class="form-check-label" for="mode-custom">Custom (my values on top)</label>
+                <label class="form-check-label" for="mode-custom">Custom: my values on top of it</label>
             </div>
         </div>
+        @if (ReadOnly)
+        {
+            <div class="alert alert-info py-2 small">
+                Showing the stock profile, read-only: this is what runs use.
+                @(hasOverride ? "Your custom values are kept; switch to Custom to see and change them." : "Switch to Custom to override a field.")
+            </div>
+        }
     }
     else
     {
@@ -71,21 +79,21 @@ else if (sites != null && editor != null)
             <div class="card-body row g-3">
                 <div class="col-md-4">
                     <label class="form-label" for="title">Title XPath</label>
-                    <input id="title" class="form-control font-monospace" @bind="f.Title" placeholder="@stock?.TitleXPath" />
+                    <input id="title" class="form-control font-monospace" @bind="Shown.Title" disabled="@ReadOnly" placeholder="@stock?.TitleXPath" />
                     <div class="form-text">The chapter title, e.g. <code>//main//h1</code>. Chapter numbers come from it ("Chapter 12").</div>
-                    <StockValue Show="IsStock" Value="@stock?.TitleXPath" />
+                    <StockValue Show="IsStock && !ReadOnly" Value="@stock?.TitleXPath" />
                 </div>
                 <div class="col-md-4">
                     <label class="form-label" for="body">Body XPath</label>
-                    <input id="body" class="form-control font-monospace" @bind="f.Body" placeholder="@stock?.BodyXPath" />
+                    <input id="body" class="form-control font-monospace" @bind="Shown.Body" disabled="@ReadOnly" placeholder="@stock?.BodyXPath" />
                     <div class="form-text">The element holding the chapter text.</div>
-                    <StockValue Show="IsStock" Value="@stock?.BodyXPath" />
+                    <StockValue Show="IsStock && !ReadOnly" Value="@stock?.BodyXPath" />
                 </div>
                 <div class="col-md-4">
                     <label class="form-label" for="next">Next button XPath</label>
-                    <input id="next" class="form-control font-monospace" @bind="f.Next" placeholder="@stock?.NextButtonXPath" />
+                    <input id="next" class="form-control font-monospace" @bind="Shown.Next" disabled="@ReadOnly" placeholder="@stock?.NextButtonXPath" />
                     <div class="form-text">Clicked to go to the next chapter; when it's missing the novel is up to date.</div>
-                    <StockValue Show="IsStock" Value="@stock?.NextButtonXPath" />
+                    <StockValue Show="IsStock && !ReadOnly" Value="@stock?.NextButtonXPath" />
                 </div>
             </div>
         </div>
@@ -95,26 +103,26 @@ else if (sites != null && editor != null)
             <div class="card-body row g-3">
                 <div class="col-md-6">
                     <label class="form-label" for="excluded">Excluded selectors (CSS, one per line)</label>
-                    <textarea id="excluded" class="form-control font-monospace" rows="3" @bind="f.Excluded"></textarea>
+                    <textarea id="excluded" class="form-control font-monospace" rows="3" @bind="Shown.Excluded" disabled="@ReadOnly"></textarea>
                     <div class="form-text">Removed from the chapter text (ads, author notes, repeated titles). Hidden junk is removed anyway.</div>
-                    <StockValue Show="IsStock" Value="@string.Join("\n", stock?.ExcludedSelectors ?? Array.Empty<string>())" />
+                    <StockValue Show="IsStock && !ReadOnly" Value="@string.Join("\n", stock?.ExcludedSelectors ?? Array.Empty<string>())" />
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="css">CSS for the EPUB</label>
-                    <textarea id="css" class="form-control font-monospace" rows="3" @bind="f.Css"></textarea>
-                    <StockValue Show="IsStock" Value="@stock?.CSS" />
+                    <textarea id="css" class="form-control font-monospace" rows="3" @bind="Shown.Css" disabled="@ReadOnly"></textarea>
+                    <StockValue Show="IsStock && !ReadOnly" Value="@stock?.CSS" />
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="locked">Locked selector (CSS)</label>
-                    <input id="locked" class="form-control font-monospace" @bind="f.Locked" placeholder="@stock?.LockedSelector" />
+                    <input id="locked" class="form-control font-monospace" @bind="Shown.Locked" disabled="@ReadOnly" placeholder="@stock?.LockedSelector" />
                     <div class="form-text">Matches only on locked/paywalled chapters; the run stops there instead of saving a teaser.</div>
-                    <StockValue Show="IsStock" Value="@stock?.LockedSelector" />
+                    <StockValue Show="IsStock && !ReadOnly" Value="@stock?.LockedSelector" />
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="notready">Not-ready selector (CSS)</label>
-                    <input id="notready" class="form-control font-monospace" @bind="f.NotReady" placeholder="@stock?.NotReadySelector" />
+                    <input id="notready" class="form-control font-monospace" @bind="Shown.NotReady" disabled="@ReadOnly" placeholder="@stock?.NotReadySelector" />
                     <div class="form-text">A loading placeholder inside the chapter; while it matches, the chapter isn't loaded yet.</div>
-                    <StockValue Show="IsStock" Value="@stock?.NotReadySelector" />
+                    <StockValue Show="IsStock && !ReadOnly" Value="@stock?.NotReadySelector" />
                 </div>
             </div>
         </div>
@@ -170,7 +178,7 @@ else if (sites != null && editor != null)
 
         <div class="mb-3">
             <label class="form-label" for="notes">Notes <span class="text-body-secondary">(one per line)</span></label>
-            <textarea id="notes" class="form-control" rows="3" @bind="f.Notes"></textarea>
+            <textarea id="notes" class="form-control" rows="3" @bind="Shown.Notes" disabled="@ReadOnly"></textarea>
         </div>
 
         <p class="small text-body-secondary mb-0">Runs already in progress keep the old settings.</p>
@@ -193,7 +201,15 @@ else if (sites != null && editor != null)
     private SiteProfileSet? sites;
     private SiteProfile? stock;
     private Fields f = new();
-    private OverrideMode mode = OverrideMode.Custom;
+    /// <summary>A stock site's own values, shown (read-only) while it's on Default.</summary>
+    private Fields stockFields = new();
+    private bool hasOverride;
+    private OverrideMode mode = OverrideMode.Default;
+
+    /// <summary>A stock site on Default: the fields show the stock profile and can't be edited.</summary>
+    private bool ReadOnly => IsStock && mode == OverrideMode.Default;
+    /// <summary>What the fields show: the stock profile on Default, otherwise the values being edited.</summary>
+    private Fields Shown => ReadOnly ? stockFields : f;
     private string newName = "";
     private string? staleNote;
     private string? loadError;
@@ -214,8 +230,16 @@ else if (sites != null && editor != null)
         {
             Name = sites.Stock.Keys.First(k => k.Equals(Name, StringComparison.OrdinalIgnoreCase));
             stock = s;
+            stockFields = new Fields
+            {
+                Title = s.TitleXPath, Body = s.BodyXPath, Next = s.NextButtonXPath, Locked = s.LockedSelector,
+                NotReady = s.NotReadySelector, Css = s.CSS,
+                Excluded = string.Join("\n", s.ExcludedSelectors), Notes = string.Join("\n", s.Notes),
+            };
+            mode = OverrideMode.Default; // no override yet: show the stock profile
             if (sites.Overrides.TryGetValue(Name, out var o))
             {
+                hasOverride = true;
                 mode = o.Mode;
                 f = new Fields
                 {
@@ -250,6 +274,12 @@ else if (sites != null && editor != null)
         if (editor == null || sites == null) { return; }
         try
         {
+            if (IsStock && !hasOverride && mode == OverrideMode.Default && IsEmpty(f))
+            {
+                // Still on the stock profile with nothing overridden: nothing to save.
+                Navigation.NavigateTo("sites");
+                return;
+            }
             if (IsStock)
             {
                 var o = new SiteOverride
@@ -323,6 +353,9 @@ else if (sites != null && editor != null)
             testing = false;
         }
     }
+
+    private static bool IsEmpty(Fields x) =>
+        new[] { x.Title, x.Body, x.Next, x.Locked, x.NotReady, x.Excluded, x.Css, x.Notes }.All(string.IsNullOrWhiteSpace);
 
     private static string? OrNull(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
