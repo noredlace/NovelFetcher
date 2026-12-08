@@ -18,5 +18,6 @@ settles it.
 | [0007](0007-blazor-ui-and-project-split.md) | Blazor web UI, split into Core and Web projects | Accepted |
 | [0008](0008-image-publishing-and-updates.md) | Publish images to ghcr.io, Unraid pulls updates | Proposed |
 | [0009](0009-run-service.md) | One run service for the CLI, the UI and the schedule | Accepted |
+| [0010](0010-sqlite-for-local-data.md) | SQLite for the local config, the Calibre connection and run results | Accepted |
 
 New record: copy [template.md](template.md) to the next number.

@@ -22,7 +22,8 @@ lightnovel-crawler.
 1. Each novel points at a site (`"Site": "Fenrirealm"`) and gets that site's settings. Anything set on the novel
    itself still wins.
 2. With the move to JSON configs (built 2026-12-07: stock profiles in `config/sites.json`, overrides in
-   `novels/site-overrides.json`, code in `WebScrape.Core/SiteProfile.cs`):
+   `novels/site-overrides.json`, code in `WebScrape.Core/SiteProfile.cs`; since [0010](0010-sqlite-for-local-data.md)
+   the overrides, and sites you make yourself, are in the database, while stock profiles stay in the file):
    - Default profiles ship with the app and have a version.
    - An override stores only the fields that differ, so the rest keeps following the default, including later fixes.
    - Each site has a Default/Custom switch. Switching to Default keeps the override, so it can be switched back.
