@@ -56,17 +56,6 @@
     "NextButtonXPath": "//a[@class='button nextchap ']"
   },
   {
-    "NovelIdentifier": "RegressorsTale",
-    "NovelName": "A Regressors Tale of Cultivation",
-    "Author": "엄청난 (Tremendous)",
-    "URL": "https://wetriedtls.com/series/a-regressors-tale-of-cultivation/chapter-1",
-    "CoverImageURL": "https://cdn.novelupdates.com/images/2023/12/A-Regressors-Tale-of-Cultivation.jpg",
-    "Loop": 1000,
-    "TitleXPath": "//div[@class='hidden lg:block lg:min-w-[240px]']/h1",
-    "BodyXPath": "//div[@id='reader-container']",
-    "NextButtonXPath": "//div[@class='flex flex-row gap-x-3 justify-center grow-0 px-4 py-3 rounded']/a"
-  },
-  {
     "NovelIdentifier": "LightningIsTheOnlyWay",
     "NovelName": "Lightning Is the Only Way",
     "Author": "Warmaisach",
@@ -173,6 +162,21 @@
     "Notes": [
       "Chapter list: https://jadescrolls.com/novel/magic-academys-genius-blinker?tab=2&sort=desc",
       "StartingChapterNumber 1: the site numbers the prologue \"Chapter 1 Prologue\""
+    ]
+  },
+  {
+    "NovelIdentifier": "RegressorsTaleOfCultivation",
+    "NovelName": "A Regressor's Tale of Cultivation",
+    "Author": "So Seong",
+    "URL": "https://asurascans.com/novels/a-regressors-tale-of-cultivation-c3ec229b/chapter/0",
+    "CoverImageURL": "https://cdn.asurascans.com/asura-images/covers/a-regressors-tale-of-cultivation.e3cdb0.webp",
+    "Loop": 1000,
+    "StartingChapterNumber": 0,
+    "Site": "AsuraScans",
+    "Notes": [
+      "Series page: https://asurascans.com/novels/a-regressors-tale-of-cultivation-c3ec229b (862 chapters, 0-861, complete as of 2026-12-07)",
+      "Chapter 0 is the prologue; it goes in volume 1 with chapters 1-100",
+      "Replaces the old RegressorsTale entry (wetriedtls.com, never scraped), removed 2026-12-07"
     ]
   }
 ]

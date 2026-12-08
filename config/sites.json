@@ -29,5 +29,18 @@
       "NextButtonXPath: three buttons share id chpt_next_btn; the floating arrow may only turn pages in page mode, so use the labelled one.",
       "LockedSelector: paid chapters show a 100-char teaser + buy box"
     ]
+  },
+  "AsuraScans": {
+    "Version": 20261207,
+    "TitleXPath": "//main//h1",
+    "BodyXPath": "//div[p[@data-para]]",
+    "NextButtonXPath": "//a[contains(@href,'/chapter/')][normalize-space()='Next']",
+    "ExcludedSelectors": [ ":scope > :not(p)" ],
+    "Notes": [
+      "Novel chapters (asurascans.com/novels/<slug>/chapter/<n>) are server-rendered: an h1 'Chapter N - Title', then one div whose direct children are <p data-para=\"0\">... paragraphs, a '====' span, an 'End of Chapter N' line and the Previous/Next links",
+      "ExcludedSelectors keeps only the paragraphs (drops the h1, the '====' line, the end marker and the navigation)",
+      "Next is the footer link whose text is just 'Next' (the bigger card above it also links to the next chapter but includes its title); the last chapter shows 'No next chapter' and has no link",
+      "Checked against chapters 0, 1 and 861 with plain HTTP on 2026-12-07"
+    ]
   }
 }
