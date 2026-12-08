@@ -40,8 +40,10 @@ chapter numbers going backwards). Everything saved up to that point is kept.
 
 Start it with no arguments and open http://localhost:5080. The Novels page lists every novel with its progress and
 how its last run ended, with Run and Stop buttons. Each novel's page has the run options (max chapters, Calibre
-upload on/off for that run), Rebuild EPUBs, uploading queued volumes, a live log while a job runs, and the logs of
-earlier runs.
+upload on/off for that run), Rebuild EPUBs, uploading queued volumes, the built volumes with a Check (dry run)
+and Upload button each (to re-upload any volume by hand, e.g. after a rebuild), a live log while a job runs, and the
+logs of earlier runs. "Add novel" and each novel's Edit button open a form for the novel's settings; it saves to the local
+`novels/novels.json` (see below), never to `config/novels.json`.
 
 It has no login and is meant for this PC and the home network only. It listens on localhost unless told otherwise:
 `serve --urls http://0.0.0.0:5080` makes it reachable from the network (for remote access, use a VPN, never port
@@ -49,8 +51,8 @@ forwarding). Closing it (Ctrl+C) stops running jobs after their chapter in progr
 
 ## Adding a novel
 
-Novels are listed in `config/novels.json`. For a site that already has a profile in `config/sites.json`
-(Fenrirealm, JadeScrolls) an entry only needs the basics:
+The easiest way is the web UI's "Add novel" form. By hand: novels are listed in `config/novels.json`. For a site that already has a profile in `config/sites.json`
+(Fenrirealm, JadeScrolls, AsuraScans) an entry only needs the basics:
 
 ```json
 {
@@ -72,7 +74,9 @@ Novels are listed in `config/novels.json`. For a site that already has a profile
   testing with one chapter; `Loop` is the max new chapters per run.
 - Misspelled field names are reported as errors instead of being ignored.
 - `config/novels.json` is in the repo. For local changes that shouldn't be committed, put entries in
-  `novels/novels.json`: same format, and an entry with the same `NovelIdentifier` replaces the stock one.
+  `novels/novels.json`: same format, and an entry with the same `NovelIdentifier` replaces the stock one. This is
+  the file the web UI's form writes (keeping the previous version as `novels.json.bak`); editing a stock novel there
+  saves a full local copy of it.
   [`config/examples/`](config/examples/README.md) has samples to copy for both local files, with steps.
 - A new site needs its own profile in `config/sites.json`: XPaths for the chapter title, the chapter text and the
   Next button.
