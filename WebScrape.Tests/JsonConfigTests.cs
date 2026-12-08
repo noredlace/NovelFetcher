@@ -26,11 +26,43 @@ public class MigrationTests
         return obj;
     }
 
+    /// <summary>
+    /// Novels deliberately removed from config/novels.json since the move (the user asked). Every other novel from the
+    /// old C# list must still be there, unchanged and in order; novels and sites added later are fine.
+    /// </summary>
+    private static readonly string[] RemovedNovels =
+    {
+        "RegressorsTale", // 2026-12-07: wetriedtls, never scraped; replaced by RegressorsTaleOfCultivation on Asura Scans
+    };
+
+    /// <summary>The old C# novels that should still be in the stock list.</summary>
+    private static List<Novel> KeptLegacyNovels() =>
+        new LegacyNovelCollection().Novels.Where(n => !RemovedNovels.Contains(n.NovelIdentifier)).ToList();
+
+    /// <summary>The stock novels that came from the old C# list (drops ones added since), in file order.</summary>
+    private static List<Novel> FromLegacy(List<Novel> stock)
+    {
+        var legacyIds = new LegacyNovelCollection().Novels.Select(n => n.NovelIdentifier).ToHashSet();
+        return stock.Where(n => legacyIds.Contains(n.NovelIdentifier)).ToList();
+    }
+
+    [Fact]
+    public void RemovedNovels_WereInTheOldList_AndAreGone()
+    {
+        var legacyIds = new LegacyNovelCollection().Novels.Select(n => n.NovelIdentifier).ToList();
+        var stockIds = TestConfig.StockNovelsRaw().Select(n => n.NovelIdentifier).ToList();
+        foreach (var id in RemovedNovels)
+        {
+            Assert.Contains(id, legacyIds);
+            Assert.DoesNotContain(id, stockIds);
+        }
+    }
+
     [Fact]
     public void StockNovels_MatchTheOldCSharpList_FieldByField()
     {
-        var json = TestConfig.StockNovelsRaw();
-        var legacy = new LegacyNovelCollection().Novels;
+        var json = FromLegacy(TestConfig.StockNovelsRaw());
+        var legacy = KeptLegacyNovels();
 
         Assert.Equal(legacy.Count, json.Count);
         for (var i = 0; i < legacy.Count; i++)
@@ -46,7 +78,7 @@ public class MigrationTests
     public void StockSites_MatchTheOldCSharpProfiles()
     {
         var stock = TestConfig.StockSites().Stock;
-        Assert.Equal(LegacySiteProfiles.All.Keys.OrderBy(k => k), stock.Keys.OrderBy(k => k));
+        Assert.All(LegacySiteProfiles.All.Keys, site => Assert.Contains(site, stock.Keys)); // sites added later are fine
         foreach (var (site, legacy) in LegacySiteProfiles.All)
         {
             var expected = Fields(legacy, nameof(SiteProfile.Version), nameof(SiteProfile.Notes));
@@ -59,9 +91,9 @@ public class MigrationTests
     public void WhatTheAppRuns_IsUnchanged()
     {
         // Old: C# novels with C# profiles applied. New: JSON novels with JSON profiles applied (no local files).
-        var legacy = new LegacyNovelCollection().Novels;
+        var legacy = KeptLegacyNovels();
         foreach (var novel in legacy.Where(n => n.Site.Length > 0)) { novel.ApplySiteProfile(LegacySiteProfiles.All[novel.Site]); }
-        var current = TestConfig.StockNovels();
+        var current = FromLegacy(TestConfig.StockNovels());
 
         Assert.Equal(legacy.Count, current.Count);
         for (var i = 0; i < legacy.Count; i++)

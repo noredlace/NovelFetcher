@@ -45,7 +45,7 @@ namespace WebScrape
                 CheckIdentifiers(local, localPath);
                 foreach (var novel in local)
                 {
-                    var index = novels.FindIndex(n => n.NovelIdentifier.Length > 0 && n.NovelIdentifier == novel.NovelIdentifier);
+                    var index = novels.FindIndex(n => n.NovelIdentifier.Length > 0 && n.NovelIdentifier.Equals(novel.NovelIdentifier, StringComparison.OrdinalIgnoreCase));
                     if (index >= 0) { novels[index] = novel; } else { novels.Add(novel); }
                 }
             }

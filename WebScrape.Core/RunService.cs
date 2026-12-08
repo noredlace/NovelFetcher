@@ -235,6 +235,13 @@ namespace WebScrape
         private static RunResult Upload(Novel novel, RunOptions options, IScrapeLog log)
         {
             var store = new NovelStore(novel.NovelIdentifier);
+            if (options.Volumes is { Count: > 0 } volumes)
+            {
+                // Chosen by hand (the UI's per-volume buttons): upload those, whether queued or not.
+                var uploadLog = log.For(novel.NovelIdentifier);
+                return Volumes.Upload(store, volumes, options.DryRun,
+                    path => CalibreUploader.Upload(path, new UploadOptions(DryRun: options.DryRun), uploadLog), uploadLog);
+            }
             var state = store.LoadState();
             if (state == null || state.PendingUploads.Count == 0)
             {

@@ -295,7 +295,7 @@ namespace WebScrape
                 int? previousNumber = null;
                 PageSnapshot? previousPage = null;
 
-                if (state.LastChapterNumber > 0)
+                if (state.HasProgress)
                 {
                     // Resume: open the last saved chapter and make sure it really is that chapter before moving on.
                     Log($"Resuming after chapter {state.LastChapterNumber} ({state.LastChapterUrl}).");

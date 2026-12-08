@@ -25,6 +25,13 @@ namespace WebScrape
 
         /// <summary>Volume EPUB file names (in epub/) built but not yet uploaded to Calibre; retried each run.</summary>
         public List<string> PendingUploads { get; set; } = new List<string>();
+
+        /// <summary>
+        /// A chapter has been saved, so a run resumes from LastChapterUrl. Not LastChapterNumber &gt; 0: a novel can start at
+        /// chapter 0 (a numbered prologue, e.g. Asura Scans).
+        /// </summary>
+        [JsonIgnore]
+        public bool HasProgress => LastChapterUrl.Length > 0;
     }
 
     /// <summary>

@@ -5,6 +5,7 @@
 
 <div class="d-flex align-items-center mb-3">
     <h1 class="h3 mb-0 me-auto">Novels</h1>
+    <a class="btn btn-sm btn-outline-primary me-3" href="new-novel">Add novel</a>
     <div class="form-check form-switch">
         <input id="show-all" class="form-check-input" type="checkbox" @bind="showAll" />
         <label class="form-check-label" for="show-all">Show all (@rows.Count)</label>
@@ -54,7 +55,7 @@
                     </div>
                 </td>
                 <td>@row.Site</td>
-                <td class="text-end">@(row.LastChapter > 0 ? row.LastChapter.ToString() : "-")</td>
+                <td class="text-end">@(row.ChaptersSaved > 0 ? row.LastChapter.ToString() : "-")</td>
                 <td class="small">@(row.LastRun?.ToString("yyyy-MM-dd HH:mm") ?? "never")</td>
                 <td><JobStatus Job="job" Result="lastResults.GetValueOrDefault(row.Novel)" Compact="true" /></td>
                 <td class="text-end text-nowrap">

@@ -33,8 +33,11 @@ namespace WebScrape
         Done,
     }
 
-    /// <summary>Options for one job only. The loaded novel list is never changed by them.</summary>
-    public sealed record RunOptions(int? MaxNewChapters = null, bool NoUpload = false, bool DryRun = false)
+    /// <summary>
+    /// Options for one job only. The loaded novel list is never changed by them. Volumes (upload jobs): upload just these
+    /// EPUB file names from the novel's epub folder instead of the queued ones.
+    /// </summary>
+    public sealed record RunOptions(int? MaxNewChapters = null, bool NoUpload = false, bool DryRun = false, IReadOnlyList<string>? Volumes = null)
     {
         public static readonly RunOptions None = new();
 
