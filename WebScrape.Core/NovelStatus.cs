@@ -15,13 +15,13 @@ namespace WebScrape
         string LastResult = "")
     {
         /// <summary>Status of every real novel (the blank template entry is skipped). Only reads; creates no folders.</summary>
-        public static List<NovelStatus> For(IEnumerable<Novel> novels, SiteProfileSet sites, string? novelsRoot = null)
+        public static List<NovelStatus> For(IEnumerable<Novel> novels, SiteProfileSet sites, IRunHistory? history = null, string? novelsRoot = null)
         {
             novelsRoot ??= NovelStore.RootDirectory;
             return novels.Where(n => n.NovelIdentifier.Length > 0).Select(n =>
             {
                 var state = NovelStore.ReadState(novelsRoot, n.NovelIdentifier);
-                var last = FileRunHistory.ReadLastResult(novelsRoot, n.NovelIdentifier);
+                var last = history?.LastResult(n.NovelIdentifier);
                 return new NovelStatus(
                     n.NovelIdentifier,
                     n.IsEnabled,

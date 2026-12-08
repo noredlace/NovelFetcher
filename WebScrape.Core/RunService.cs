@@ -22,17 +22,28 @@ namespace WebScrape
         private readonly IRunHistory _history;
         private readonly IScrapeLog? _echo;
         private readonly Func<DateTimeOffset> _clock;
+        private readonly Func<bool> _uploadsEnabled;
         private readonly object _lock = new();
         private readonly Dictionary<string, RunJob> _active = new(StringComparer.OrdinalIgnoreCase);
 
         /// <param name="echo">Also gets every log line (the CLI passes the console).</param>
-        public RunService(INovelJobRunner runner, IRunHistory history, IScrapeLog? echo = null, Func<DateTimeOffset>? clock = null)
+        /// <param name="uploadsEnabled">
+        /// The Settings page's Calibre switch, read when each job starts (null = on). When it's off, upload jobs are
+        /// refused and runs don't upload or queue volumes, whatever the novel's UploadToCalibre says.
+        /// </param>
+        public RunService(INovelJobRunner runner, IRunHistory history, IScrapeLog? echo = null, Func<DateTimeOffset>? clock = null, Func<bool>? uploadsEnabled = null)
         {
             _runner = runner;
             _history = history;
             _echo = echo;
             _clock = clock ?? (() => DateTimeOffset.Now);
+            _uploadsEnabled = uploadsEnabled ?? (() => true);
         }
+
+        /// <summary>The Calibre switch right now.</summary>
+        public bool UploadsEnabled => _uploadsEnabled();
+
+        public const string UploadsOffMessage = "Calibre uploads are turned off (Settings page).";
 
         /// <summary>Raised on the job's thread after its result is saved and it has left the active list.</summary>
         public event Action<RunJob, RunResult>? JobFinished;
@@ -59,6 +70,12 @@ namespace WebScrape
             var id = novel.NovelIdentifier;
             if (id.Length == 0) { refusal = "The novel has no NovelIdentifier."; return null; }
 
+            // The Calibre switch: off means no upload of any kind (checks included, they log in to the server).
+            var uploadsOff = !UploadsEnabled;
+            if (uploadsOff && kind == JobKind.Upload) { refusal = UploadsOffMessage; return null; }
+            var skipUpload = uploadsOff && kind == JobKind.Run && novel.UploadToCalibre && !options.NoUpload;
+            if (skipUpload) { options = options with { NoUpload = true }; }
+
             RunJob job;
             lock (_lock)
             {
@@ -72,6 +89,7 @@ namespace WebScrape
                 job = new RunJob(id, kind, options, started, logName, new JobLog(_history, id, logName, _echo));
                 _active[id] = job;
             }
+            if (skipUpload) { job.Log.Info(id, "Calibre uploads are turned off in Settings, so this run won't upload or queue volumes."); }
 
             var copy = options.ApplyTo(novel);
             // Long-running: a scrape blocks its thread on Chrome for minutes or hours.

@@ -6,52 +6,69 @@ namespace WebScrape
 {
     /// <summary>
     /// Where the Calibre server is and how to log in. Each value comes from the first place it's set: environment
-    /// variable (CALIBRE_SERVER_URL, CALIBRE_LIBRARY, CALIBRE_USERNAME, CALIBRE_PASSWORD, CALIBREDB_PATH), then
-    /// config/calibre.json (git-ignored; template config/calibre.example.json), then the default.
-    /// ToString never shows the password.
+    /// variable (CALIBRE_SERVER_URL, CALIBRE_LIBRARY, CALIBRE_USERNAME, CALIBRE_PASSWORD, CALIBREDB_PATH), then the
+    /// connection saved on the Settings page (database, password encrypted; ADR 0010), then the default. The old
+    /// config/calibre.json is only read once, by the import into the database. ToString never shows the password.
     /// </summary>
     public sealed record CalibreSettings(string ServerUrl, string Library, string Username, string Password, string CalibredbPath)
     {
         public const string ConfigFileName = "calibre.json";
 
+        /// <summary>The environment variables, in field order; any that is set wins over the saved value.</summary>
+        public static readonly IReadOnlyList<string> EnvironmentVariables =
+            new[] { "CALIBRE_SERVER_URL", "CALIBRE_LIBRARY", "CALIBRE_USERNAME", "CALIBRE_PASSWORD", "CALIBREDB_PATH" };
+
         /// <summary>D:\Calibre\calibredb.exe on Windows (this PC); elsewhere (Docker) calibredb from PATH.</summary>
         public static string DefaultCalibredbPath => OperatingSystem.IsWindows() ? @"D:\Calibre\calibredb.exe" : "calibredb";
 
+        /// <summary>
+        /// Where the saved connection comes from: set at startup to read the database (CalibreSettingsStore.Load with the
+        /// app's secret protector). Null (tests, or before startup) = environment variables and defaults only.
+        /// </summary>
+        public static Func<CalibreSettings?>? Stored { get; set; }
+
         public string LibraryUrl => $"{ServerUrl.TrimEnd('/')}/#{Library}";
 
-        /// <summary>Settings for this machine: environment variables, then config/calibre.json next to the repo (if any).</summary>
-        public static CalibreSettings Load()
+        /// <summary>Settings for this machine: environment variables, then the saved connection, then defaults.</summary>
+        public static CalibreSettings Load() => Resolve(Environment.GetEnvironmentVariable, Stored?.Invoke());
+
+        /// <summary>The old config file's location (repo config/calibre.json), for the one-time import; null without a repo (e.g. a container).</summary>
+        public static string? ConfigFilePath
         {
-            string? configJson = null;
-            try
+            get
             {
-                var path = Path.Combine(NovelStore.FindRepoRoot(), "config", ConfigFileName);
-                if (File.Exists(path)) { configJson = File.ReadAllText(path); }
+                try { return Path.Combine(NovelStore.FindRepoRoot(), "config", ConfigFileName); }
+                catch (InvalidOperationException) { return null; }
             }
-            catch (InvalidOperationException)
-            {
-                // No repo around the app (e.g. a container): environment variables only.
-            }
-            return Resolve(Environment.GetEnvironmentVariable, configJson);
         }
 
-        public static CalibreSettings Resolve(Func<string, string?> environment, string? configJson)
+        /// <summary>The values in an old config file's JSON as written (empty for missing ones); null for no/empty JSON.</summary>
+        public static CalibreSettings? FromConfigJson(string? configJson)
         {
-            var config = string.IsNullOrWhiteSpace(configJson) ? null : JObject.Parse(configJson);
-            string Get(string envName, string configKey, string fallback)
+            if (string.IsNullOrWhiteSpace(configJson)) { return null; }
+            var config = JObject.Parse(configJson);
+            string Value(string key) => (string?)config[key] ?? "";
+            return new CalibreSettings(Value("serverUrl"), Value("library"), Value("username"), Value("password"), Value("calibredbPath"));
+        }
+
+        public static CalibreSettings Resolve(Func<string, string?> environment, string? configJson) =>
+            Resolve(environment, FromConfigJson(configJson));
+
+        public static CalibreSettings Resolve(Func<string, string?> environment, CalibreSettings? stored)
+        {
+            string Get(string envName, string? saved, string fallback)
             {
                 var fromEnv = environment(envName);
                 if (!string.IsNullOrEmpty(fromEnv)) { return fromEnv; }
-                var fromConfig = (string?)config?[configKey];
-                return string.IsNullOrEmpty(fromConfig) ? fallback : fromConfig;
+                return string.IsNullOrEmpty(saved) ? fallback : saved;
             }
 
             return new CalibreSettings(
-                Get("CALIBRE_SERVER_URL", "serverUrl", ""),
-                Get("CALIBRE_LIBRARY", "library", "books"),
-                Get("CALIBRE_USERNAME", "username", ""),
-                Get("CALIBRE_PASSWORD", "password", ""),
-                Get("CALIBREDB_PATH", "calibredbPath", DefaultCalibredbPath));
+                Get("CALIBRE_SERVER_URL", stored?.ServerUrl, ""),
+                Get("CALIBRE_LIBRARY", stored?.Library, "books"),
+                Get("CALIBRE_USERNAME", stored?.Username, ""),
+                Get("CALIBRE_PASSWORD", stored?.Password, ""),
+                Get("CALIBREDB_PATH", stored?.CalibredbPath, DefaultCalibredbPath));
         }
 
         /// <summary>Why these settings can't be used, or null when they look usable.</summary>
@@ -59,16 +76,16 @@ namespace WebScrape
         {
             if (ServerUrl.Length == 0)
             {
-                return "No Calibre server set. Copy config/calibre.example.json to config/calibre.json and fill in serverUrl (or set CALIBRE_SERVER_URL).";
+                return "No Calibre server set. Fill in the server URL on the Settings page (or set CALIBRE_SERVER_URL).";
             }
             if (Password.Length > 0 && Username.Length == 0)
             {
-                return "A Calibre password is set but no username. Fill in 'username' in config/calibre.json (or set CALIBRE_USERNAME).";
+                return "A Calibre password is set but no username. Fill in the username on the Settings page (or set CALIBRE_USERNAME).";
             }
             // A bare name ("calibredb") is looked up on PATH when it runs; a path has to exist.
             if (CalibredbPath.IndexOfAny(new[] { '/', '\\' }) >= 0 && !File.Exists(CalibredbPath))
             {
-                return $"calibredb not found at '{CalibredbPath}'. Set calibredbPath in config/calibre.json (or CALIBREDB_PATH).";
+                return $"calibredb not found at '{CalibredbPath}'. Set the calibredb path on the Settings page (or CALIBREDB_PATH).";
             }
             return null;
         }

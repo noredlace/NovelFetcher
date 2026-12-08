@@ -106,7 +106,13 @@ public class NovelStatusTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "webscrape-tests-" + Guid.NewGuid().ToString("N"));
 
-    public NovelStatusTests() => Directory.CreateDirectory(_root);
+    private readonly RunHistory _history;
+
+    public NovelStatusTests()
+    {
+        Directory.CreateDirectory(_root);
+        _history = new RunHistory(_root, TestConfig.NewDatabase(_root));
+    }
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     private static SiteProfileSet Sites(OverrideMode? mode = null, int basedOn = 20261206) => new(
@@ -137,7 +143,7 @@ public class NovelStatusTests : IDisposable
             new Novel { NovelIdentifier = "New", IsEnabled = true }, // never run
         };
 
-        var rows = NovelStatus.For(novels, Sites(), _root);
+        var rows = NovelStatus.For(novels, Sites(), _history, _root);
 
         Assert.Equal(new[] { "GW", "New" }, rows.Select(r => r.Novel));
         Assert.Equal(new NovelStatus("GW", false, "Fenrirealm", 511, 511, new DateTime(2026, 12, 6, 23, 8, 0), true, 1), rows[0]);
@@ -153,7 +159,7 @@ public class NovelStatusTests : IDisposable
         Assert.True(state.HasProgress); // a run resumes from chapter 0 instead of starting over
         SaveState("Asura", state);
 
-        var rows = NovelStatus.For(new[] { new Novel { NovelIdentifier = "Asura" } }, Sites(), _root);
+        var rows = NovelStatus.For(new[] { new Novel { NovelIdentifier = "Asura" } }, Sites(), _history, _root);
 
         Assert.Equal(1, rows[0].ChaptersSaved);
         Assert.Equal(0, rows[0].LastChapter);
@@ -163,12 +169,12 @@ public class NovelStatusTests : IDisposable
     [Fact]
     public void ShowsTheLastResult()
     {
-        new FileRunHistory(_root).SaveResult(new RunResult
+        _history.SaveResult(new RunResult
         {
             Novel = "GB", Kind = JobKind.Run, Outcome = RunOutcome.Stopped, Reason = "chapter 503 is locked",
             ChaptersSaved = 2, FirstChapter = 501, LastChapter = 502,
         });
-        var rows = NovelStatus.For(new[] { new Novel { NovelIdentifier = "GB" }, new Novel { NovelIdentifier = "New" } }, Sites(), _root);
+        var rows = NovelStatus.For(new[] { new Novel { NovelIdentifier = "GB" }, new Novel { NovelIdentifier = "New" } }, Sites(), _history, _root);
 
         Assert.Equal("run: Stopped: chapter 503 is locked, saved 2 chapter(s) (501-502)", rows[0].LastResult);
         Assert.Equal("", rows[1].LastResult);
@@ -178,7 +184,7 @@ public class NovelStatusTests : IDisposable
     [Fact]
     public void List_CreatesNoFolders()
     {
-        NovelStatus.For(new[] { new Novel { NovelIdentifier = "NeverRan" } }, Sites(), _root);
+        NovelStatus.For(new[] { new Novel { NovelIdentifier = "NeverRan" } }, Sites(), _history, _root);
         Assert.False(Directory.Exists(Path.Combine(_root, "NeverRan")));
     }
 

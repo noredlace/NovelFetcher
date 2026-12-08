@@ -2,13 +2,12 @@ using WebScrape;
 
 namespace WebScrape.Tests;
 
-/// <summary>My own sites (novels/sites.json) and overrides of stock sites, as the web UI saves them.</summary>
+/// <summary>My own sites and overrides of stock sites, as the web UI saves them (database), plus stock profiles from the file.</summary>
 public class SiteEditorTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "webscrape-tests-" + Guid.NewGuid().ToString("N"));
     private readonly string _stock;
-    private readonly string _overrides;
-    private readonly string _local;
+    private readonly AppDatabase _db;
     private readonly string _stockJson =
         """
         {
@@ -21,14 +20,13 @@ public class SiteEditorTests : IDisposable
     {
         Directory.CreateDirectory(_dir);
         _stock = Path.Combine(_dir, "stock-sites.json");
-        _overrides = Path.Combine(_dir, "data", "site-overrides.json");
-        _local = Path.Combine(_dir, "data", "sites.json");
         File.WriteAllText(_stock, _stockJson);
+        _db = TestConfig.NewDatabase(_dir);
     }
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    private SiteEditor Editor => new(_stock, _overrides, _local);
+    private SiteEditor Editor => new(_stock, _db);
 
     private static SiteProfile Mine() => new()
     {
@@ -40,7 +38,7 @@ public class SiteEditorTests : IDisposable
     };
 
     [Fact]
-    public void AddingASite_WritesTheLocalFile_WithTodayAsVersion_AndNovelsCanUseIt()
+    public void AddingASite_StoresIt_WithTodayAsVersion_AndNovelsCanUseIt()
     {
         Editor.SaveSite("MySite", Mine(), isNew: true, Today);
 
@@ -58,7 +56,7 @@ public class SiteEditorTests : IDisposable
     }
 
     [Fact]
-    public void EditingASite_ReplacesIt_KeepsTheOthers_AndABackup()
+    public void EditingASite_ReplacesIt_AndKeepsTheOthers()
     {
         Editor.SaveSite("One", Mine(), isNew: true, Today);
         Editor.SaveSite("Two", Mine(), isNew: true, Today);
@@ -70,7 +68,6 @@ public class SiteEditorTests : IDisposable
         Assert.Equal(new[] { "One", "Two" }, sites.Local.Keys.OrderBy(k => k));
         Assert.Equal(".locked", sites.Local["One"].LockedSelector);
         Assert.Equal(20261209, sites.Local["One"].Version);
-        Assert.True(File.Exists(_local + ".bak"));
     }
 
     [Theory]
@@ -82,7 +79,7 @@ public class SiteEditorTests : IDisposable
     {
         Assert.Contains(Editor.ValidateSite(name, Mine(), isNew: true), p => p.Contains(expected));
         Assert.Throws<InvalidOperationException>(() => Editor.SaveSite(name, Mine(), isNew: true, Today));
-        Assert.False(File.Exists(_local));
+        Assert.Equal(0, _db.Count(AppDatabase.Sites));
     }
 
     [Fact]
@@ -109,9 +106,9 @@ public class SiteEditorTests : IDisposable
     {
         Editor.SaveOverride("fenrirealm", new SiteOverride { Mode = OverrideMode.Custom, NextButtonXPath = "//a[@rel='next']" });
 
-        var text = File.ReadAllText(_overrides);
-        Assert.DoesNotContain("TitleXPath", text);   // null = follow the stock profile
-        Assert.Contains("\"Mode\": \"Custom\"", text);
+        var row = _db.Get(AppDatabase.SiteOverrides, "Fenrirealm")!;
+        Assert.DoesNotContain("TitleXPath", row);   // null = follow the stock profile
+        Assert.Contains("\"Mode\": \"Custom\"", row);
         var sites = Editor.Load();
         Assert.Equal(20261206, sites.Overrides["Fenrirealm"].BasedOnVersion);
         Assert.Equal("//a[@rel='next']", sites.Effective("Fenrirealm").NextButtonXPath);
@@ -128,20 +125,57 @@ public class SiteEditorTests : IDisposable
     }
 
     [Fact]
-    public void ALocalSiteWithAStockName_IsALoadError()
+    public void AStockProfileUpdate_ReachesNovels_WithoutTouchingTheDatabase()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_local)!);
-        File.WriteAllText(_local, """{ "FENRIREALM": { "Version": 20261208, "TitleXPath": "//h1", "BodyXPath": "//main", "NextButtonXPath": "//a" } }""");
-        var ex = Assert.Throws<InvalidOperationException>(() => Editor.Load());
-        Assert.Contains("same name as a stock site", ex.Message);
+        // Stock profiles are read from the file every time, so a fixed profile in an app update applies right away.
+        Assert.Equal("//button", Editor.Load().Effective("Fenrirealm").NextButtonXPath);
+        File.WriteAllText(_stock, _stockJson.Replace("20261206", "20270110").Replace("//button", "//a[@rel='next']"));
+        Assert.Equal("//a[@rel='next']", Editor.Load().Effective("Fenrirealm").NextButtonXPath);
+    }
+
+    [Fact]
+    public void YourSiteThatShipsAsStock_BecomesACustomOverride_ForGood()
+    {
+        // Made as my own site, then an update adds a stock site with the same name.
+        _db.Put(AppDatabase.Sites, "NewSite", ConfigJson.Write(new SiteProfile
+        {
+            Version = 20261208, TitleXPath = "//h1", BodyXPath = "//article", NextButtonXPath = "//a[@rel='next']",
+        }));
+        File.WriteAllText(_stock, _stockJson.Replace("{\n  \"Fenrirealm\"", "{\n  \"NEWSITE\": { \"Version\": 20270110, \"TitleXPath\": \"//h2\", \"BodyXPath\": \"//main\", \"NextButtonXPath\": \"//button\" },\n  \"Fenrirealm\"").Replace("{\r\n  \"Fenrirealm\"", "{\r\n  \"NEWSITE\": { \"Version\": 20270110, \"TitleXPath\": \"//h2\", \"BodyXPath\": \"//main\", \"NextButtonXPath\": \"//button\" },\r\n  \"Fenrirealm\""));
+
+        var sites = Editor.Load();
+
+        Assert.False(sites.IsLocal("NewSite"));
+        Assert.Equal("//article", sites.Effective("NewSite").BodyXPath); // my settings keep working
+        Assert.Equal(OverrideMode.Custom, sites.Overrides["NEWSITE"].Mode);
+        Assert.Contains(sites.Warnings(), w => w.Contains("is now a stock site") && w.Contains("Try switching NEWSITE to Default"));
+        // Moved in the database too: next time it's simply an override.
+        Assert.Equal(0, _db.Count(AppDatabase.Sites));
+        Assert.NotNull(_db.Get(AppDatabase.SiteOverrides, "NEWSITE"));
+        Assert.Empty(Editor.Load().Clashes);
+    }
+
+    [Fact]
+    public void YourSiteThatShipsAsStock_WhenYouAlreadyHaveAnOverride_IsDropped()
+    {
+        Editor.SaveOverride("Fenrirealm", new SiteOverride { Mode = OverrideMode.Custom, TitleXPath = "//h3" });
+        _db.Put(AppDatabase.Sites, "fenrirealm", ConfigJson.Write(new SiteProfile
+        {
+            Version = 20261208, TitleXPath = "//h9", BodyXPath = "//main", NextButtonXPath = "//a",
+        }));
+
+        var sites = Editor.Load();
+
+        Assert.Equal("//h3", sites.Effective("Fenrirealm").TitleXPath);
+        Assert.Contains(sites.Warnings(), w => w.Contains("already have an override"));
+        Assert.Equal(0, _db.Count(AppDatabase.Sites));
     }
 
     [Fact]
     public void AnOverrideForALocalSite_IsIgnored_WithAWarning()
     {
         Editor.SaveSite("MySite", Mine(), isNew: true, Today);
-        Directory.CreateDirectory(Path.GetDirectoryName(_overrides)!);
-        File.WriteAllText(_overrides, """{ "MySite": { "Mode": "Custom", "BasedOnVersion": 20261208, "TitleXPath": "//h9" } }""");
+        _db.Put(AppDatabase.SiteOverrides, "MySite", """{ "Mode": "Custom", "BasedOnVersion": 20261208, "TitleXPath": "//h9" }""");
 
         var sites = Editor.Load();
         Assert.Equal("//main//h1", sites.Effective("MySite").TitleXPath);

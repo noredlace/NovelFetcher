@@ -4,61 +4,30 @@ using Newtonsoft.Json.Linq;
 
 namespace WebScrape
 {
-    /// <summary>Where a novel's entry comes from.</summary>
-    public enum NovelSource
-    {
-        /// <summary>No novel with that identifier.</summary>
-        None,
-        /// <summary>Only in the stock list (config/novels.json).</summary>
-        Stock,
-        /// <summary>Only in the local list (novels/novels.json).</summary>
-        Local,
-        /// <summary>In both; the local entry replaces the stock one.</summary>
-        LocalReplacesStock,
-    }
-
     /// <summary>
-    /// Adds and edits novels for the web UI. Saves only to the local list (novels/novels.json in the data folder, git-ignored);
-    /// the stock list in the repo is never written. Editing a stock novel saves a full local copy, which replaces the stock
-    /// entry when the catalog loads (NovelCatalog.LoadRaw). Entries are written without fields that are at their defaults,
-    /// like the stock file.
+    /// Adds and edits novels for the web UI, in the database's novel list (ADR 0010; the repo's config/novels.json is
+    /// only the starter set and is never written). Entries are stored without fields that are at their defaults, like
+    /// the starter file.
     /// </summary>
     public sealed class NovelEditor
     {
         /// <summary>The identifier is the novel's folder name under novels/, so keep it to plain letters, digits, - and _.</summary>
         private static readonly Regex IdentifierPattern = new("^[A-Za-z0-9][A-Za-z0-9_-]*$");
 
-        private readonly string _stockPath;
-        private readonly string _localPath;
+        private readonly AppDatabase _db;
         private readonly SiteProfileSet _sites;
 
-        public NovelEditor(string stockPath, string localPath, SiteProfileSet sites)
+        public NovelEditor(AppDatabase db, SiteProfileSet sites)
         {
-            _stockPath = stockPath;
-            _localPath = localPath;
+            _db = db;
             _sites = sites;
         }
 
-        /// <summary>The app's own lists: config/novels.json next to the program and novels/novels.json in the data folder.</summary>
-        public static NovelEditor ForApp(SiteProfileSet sites) => new(NovelCatalog.StockPath, NovelCatalog.LocalPath, sites);
-
-        public string LocalPath => _localPath;
-
-        /// <summary>A copy of the novel as written in the files (no site profile applied), to edit; null if there's none.</summary>
-        public Novel? Load(string identifier) =>
-            NovelCatalog.LoadRaw(_stockPath, _localPath).FirstOrDefault(n => Same(n.NovelIdentifier, identifier))?.Copy();
-
-        public NovelSource SourceOf(string identifier)
+        /// <summary>A copy of the novel as stored (no site profile applied), to edit; null if there's none.</summary>
+        public Novel? Load(string identifier)
         {
-            var inStock = ReadList(_stockPath).Any(n => Same(n.NovelIdentifier, identifier));
-            var inLocal = ReadList(_localPath).Any(n => Same(n.NovelIdentifier, identifier));
-            return (inStock, inLocal) switch
-            {
-                (true, true) => NovelSource.LocalReplacesStock,
-                (true, false) => NovelSource.Stock,
-                (false, true) => NovelSource.Local,
-                _ => NovelSource.None,
-            };
+            var json = identifier.Length == 0 ? null : _db.Get(AppDatabase.Novels, identifier);
+            return json == null ? null : ConfigJson.Parse<Novel>(json, $"novel '{identifier}' in {_db.Path}");
         }
 
         /// <summary>What's wrong with the novel, as messages for the form; empty when it can be saved.</summary>
@@ -71,7 +40,7 @@ namespace WebScrape
             else if (!IdentifierPattern.IsMatch(id)) { problems.Add("NovelIdentifier can only use letters, digits, - and _ (it's the novel's folder name)."); }
             else
             {
-                var exists = NovelCatalog.LoadRaw(_stockPath, _localPath).Any(n => Same(n.NovelIdentifier, id));
+                var exists = _db.Get(AppDatabase.Novels, id) != null;
                 if (isNew && exists) { problems.Add($"There's already a novel with NovelIdentifier '{id}'."); }
                 if (!isNew && !exists) { problems.Add($"There's no novel with NovelIdentifier '{id}' to edit."); }
             }
@@ -98,33 +67,14 @@ namespace WebScrape
         }
 
         /// <summary>
-        /// Saves the novel to the local list (replacing its local entry, or adding one). Throws InvalidOperationException
-        /// listing the problems when it isn't valid. The previous local list is kept as novels.json.bak.
+        /// Saves the novel (a new one goes to the end of the list; an edited one keeps its place). Throws
+        /// InvalidOperationException listing the problems when it isn't valid.
         /// </summary>
         public void Save(Novel novel, bool isNew)
         {
             var problems = Validate(novel, isNew);
             if (problems.Count > 0) { throw new InvalidOperationException(string.Join(" ", problems)); }
-
-            ConfigJson.Update(_localPath, current =>
-            {
-                var entries = current != null ? JArray.Parse(current) : new JArray();
-
-                var entry = ToJson(novel);
-                var index = entries.Children<JObject>().ToList()
-                    .FindIndex(e => Same((string?)e[nameof(Novel.NovelIdentifier)] ?? "", novel.NovelIdentifier));
-                if (index >= 0) { entries[index] = entry; } else { entries.Add(entry); }
-
-                var json = entries.ToString(Formatting.Indented) + Environment.NewLine;
-                // Check the result still loads (unknown fields, duplicates) before replacing the file.
-                var check = JsonConvert.DeserializeObject<List<Novel>>(json, ConfigJson.Settings) ?? new List<Novel>();
-                if (check.Where(n => n.NovelIdentifier.Length > 0).GroupBy(n => n.NovelIdentifier, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
-                {
-                    throw new InvalidOperationException($"{_localPath} would have more than one novel with NovelIdentifier '{novel.NovelIdentifier}'.");
-                }
-
-                return json;
-            });
+            _db.Put(AppDatabase.Novels, novel.NovelIdentifier, ToJson(novel).ToString(Formatting.Indented));
         }
 
         /// <summary>The novel as a JSON entry, leaving out fields that are at their defaults (NovelIdentifier is always written).</summary>
@@ -140,11 +90,6 @@ namespace WebScrape
             }
             return entry;
         }
-
-        private static List<Novel> ReadList(string path) =>
-            File.Exists(path) ? ConfigJson.Read<List<Novel>>(path) ?? new List<Novel>() : new List<Novel>();
-
-        private static bool Same(string a, string b) => a.Length > 0 && a.Equals(b, StringComparison.OrdinalIgnoreCase);
 
         private static bool IsWebUrl(string url) =>
             Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);

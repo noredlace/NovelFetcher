@@ -1,21 +1,12 @@
-using Newtonsoft.Json.Linq;
 using WebScrape;
 
 namespace WebScrape.Tests;
 
-/// <summary>The web UI's add/edit novel: saves only to the local list, never the stock one.</summary>
+/// <summary>The web UI's add/edit novel, in the database's novel list.</summary>
 public class NovelEditorTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "webscrape-tests-" + Guid.NewGuid().ToString("N"));
-    private readonly string _stock;
-    private readonly string _local;
-    private readonly string _stockJson =
-        """
-        [
-          { "NovelIdentifier": "Stocky", "NovelName": "Stock Novel", "URL": "https://fenrirealm.com/series/stocky/1", "Loop": 500, "Site": "Fenrirealm", "TitleClassName": "legacy", "Notes": [ "keep me" ] },
-          { "NovelIdentifier": "", "Author": "", "Loop": 1000 }
-        ]
-        """;
+    private readonly AppDatabase _db;
 
     private static readonly SiteProfileSet Sites = new(new Dictionary<string, SiteProfile>
     {
@@ -25,14 +16,15 @@ public class NovelEditorTests : IDisposable
     public NovelEditorTests()
     {
         Directory.CreateDirectory(_dir);
-        _stock = Path.Combine(_dir, "stock.json");
-        _local = Path.Combine(_dir, "data", "novels.json");
-        File.WriteAllText(_stock, _stockJson);
+        _db = TestConfig.NewDatabase(_dir);
+        // An existing novel with a field the form doesn't show (TitleClassName) and notes.
+        _db.Put(AppDatabase.Novels, "Stocky",
+            """{ "NovelIdentifier": "Stocky", "NovelName": "Stock Novel", "URL": "https://fenrirealm.com/series/stocky/1", "Loop": 500, "Site": "Fenrirealm", "TitleClassName": "legacy", "Notes": [ "keep me" ] }""");
     }
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    private NovelEditor Editor => new(_stock, _local, Sites);
+    private NovelEditor Editor => new(_db, Sites);
 
     private static Novel NewNovel(string id = "Fresh") => new()
     {
@@ -44,53 +36,32 @@ public class NovelEditorTests : IDisposable
     };
 
     [Fact]
-    public void AddingANovel_WritesTheLocalList_AndLeavesTheStockOneAlone()
+    public void AddingANovel_PutsItAtTheEndOfTheList()
     {
         Editor.Save(NewNovel(), isNew: true);
-
-        Assert.Equal(_stockJson, File.ReadAllText(_stock));
-        var novels = NovelCatalog.LoadRaw(_stock, _local);
-        Assert.Equal(new[] { "Stocky", "", "Fresh" }, novels.Select(n => n.NovelIdentifier));
-        Assert.Equal(NovelSource.Local, Editor.SourceOf("Fresh"));
+        Assert.Equal(new[] { "Stocky", "Fresh" }, NovelCatalog.LoadRaw(_db).Select(n => n.NovelIdentifier));
     }
 
     [Fact]
-    public void EditingAStockNovel_SavesALocalCopyThatReplacesIt_KeepingFieldsTheFormDoesntShow()
+    public void EditingANovel_KeepsItsPlace_AndFieldsTheFormDoesntShow()
     {
+        Editor.Save(NewNovel(), isNew: true);
         var novel = Editor.Load("stocky")!;
-        Assert.Equal(NovelSource.Stock, Editor.SourceOf("Stocky"));
         novel.Loop = 50;
         novel.IsEnabled = true;
 
         Editor.Save(novel, isNew: false);
 
-        Assert.Equal(_stockJson, File.ReadAllText(_stock));
-        Assert.Equal(NovelSource.LocalReplacesStock, Editor.SourceOf("Stocky"));
-        var loaded = NovelCatalog.LoadRaw(_stock, _local).Single(n => n.NovelIdentifier == "Stocky");
-        Assert.Equal(50, loaded.Loop);
-        Assert.True(loaded.IsEnabled);
-        Assert.Equal("legacy", loaded.TitleClassName);
-        Assert.Equal(new[] { "keep me" }, loaded.Notes);
+        var novels = NovelCatalog.LoadRaw(_db);
+        Assert.Equal(new[] { "Stocky", "Fresh" }, novels.Select(n => n.NovelIdentifier));
+        Assert.Equal(50, novels[0].Loop);
+        Assert.True(novels[0].IsEnabled);
+        Assert.Equal("legacy", novels[0].TitleClassName);
+        Assert.Equal(new[] { "keep me" }, novels[0].Notes);
     }
 
     [Fact]
-    public void SavingAgain_ReplacesTheLocalEntry_KeepsOtherLocalNovels_AndABackup()
-    {
-        Editor.Save(NewNovel("One"), isNew: true);
-        Editor.Save(NewNovel("Two"), isNew: true);
-        var one = Editor.Load("One")!;
-        one.Loop = 7;
-        Editor.Save(one, isNew: false);
-
-        var local = NovelCatalog.LoadRaw(_stock, _local).Where(n => n.NovelIdentifier is "One" or "Two").ToList();
-        Assert.Equal(new[] { "One", "Two" }, local.Select(n => n.NovelIdentifier));
-        Assert.Equal(7, local[0].Loop);
-        Assert.True(File.Exists(_local + ".bak"));
-        Assert.False(File.Exists(_local + ".tmp"));
-    }
-
-    [Fact]
-    public void Entries_LeaveOutDefaultValues_LikeTheStockFile()
+    public void Entries_LeaveOutDefaultValues_LikeTheStarterFile()
     {
         var entry = NovelEditor.ToJson(NewNovel());
         Assert.Equal(new[] { "NovelIdentifier", "NovelName", "URL", "Loop", "Site" }, entry.Properties().Select(p => p.Name));
@@ -103,20 +74,21 @@ public class NovelEditorTests : IDisposable
         Assert.Contains("Author", names);
         Assert.Contains("MinChapterTextLength", names);
         Assert.Contains("UploadToCalibre", names);
+        Editor.Save(changed, isNew: true);
+        Assert.DoesNotContain("StartingChapterNumber", _db.Get(AppDatabase.Novels, "Fresh"));
     }
 
     [Fact]
-    public void Enums_AndNotes_RoundTrip()
+    public void Lists_RoundTrip()
     {
         var novel = NewNovel();
         novel.Notes = new List<string> { "a", "b" };
         novel.ExcludedSelectors = new[] { ".ad" };
         Editor.Save(novel, isNew: true);
 
-        var loaded = Editor.Load("Fresh")!;
+        var loaded = Editor.Load("fresh")!;
         Assert.Equal(new[] { "a", "b" }, loaded.Notes);
         Assert.Equal(new[] { ".ad" }, loaded.ExcludedSelectors);
-        Assert.IsType<JArray>(JArray.Parse(File.ReadAllText(_local)));
     }
 
     [Theory]
@@ -129,7 +101,7 @@ public class NovelEditorTests : IDisposable
         var problems = Editor.Validate(NewNovel(id), isNew: true);
         Assert.Contains(problems, p => p.Contains(expected));
         Assert.Throws<InvalidOperationException>(() => Editor.Save(NewNovel(id), isNew: true));
-        Assert.False(File.Exists(_local));
+        Assert.Equal(1, _db.Count(AppDatabase.Novels));
     }
 
     [Fact]
@@ -171,15 +143,5 @@ public class NovelEditorTests : IDisposable
     {
         Assert.Contains(Editor.Validate(NewNovel("Ghost"), isNew: false), p => p.Contains("no novel"));
         Assert.Null(Editor.Load("Ghost"));
-        Assert.Equal(NovelSource.None, Editor.SourceOf("Ghost"));
-    }
-
-    [Fact]
-    public void ALocalEntry_ReplacesTheStockOne_WhateverTheCase()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(_local)!);
-        File.WriteAllText(_local, """[ { "NovelIdentifier": "STOCKY", "Loop": 9 } ]""");
-        var novels = NovelCatalog.LoadRaw(_stock, _local);
-        Assert.Single(novels, n => n.NovelIdentifier.Equals("stocky", StringComparison.OrdinalIgnoreCase));
     }
 }
