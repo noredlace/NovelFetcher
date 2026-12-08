@@ -49,8 +49,8 @@
                     <a href="novels/@Uri.EscapeDataString(row.Novel)">@(novel?.NovelName is { Length: > 0 } name ? name : row.Novel)</a>
                     <div class="small text-body-secondary">
                         @row.Novel
-                        @if (row.Enabled) { <span class="badge text-bg-light border ms-1">enabled</span> }
-                        @if (row.Upload && calibreOn) { <span class="badge text-bg-light border ms-1">uploads</span> }
+                        @if (row.Enabled) { <span class="badge badge-neutral border ms-1">enabled</span> }
+                        @if (row.Upload && calibreOn) { <span class="badge badge-neutral border ms-1">uploads</span> }
                         @if (row.PendingUploads > 0) { <span class="badge text-bg-warning ms-1">@row.PendingUploads to upload</span> }
                     </div>
                 </td>

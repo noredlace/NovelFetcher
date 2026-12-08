@@ -2,6 +2,19 @@
 
 h1:focus { outline: none; }
 
+/* The theme button shows the current choice (set on <html> by theme.js). */
+.theme-label { display: none; }
+html[data-theme-choice="auto"] .theme-auto,
+html[data-theme-choice="light"] .theme-light,
+html[data-theme-choice="dark"] .theme-dark,
+html:not([data-theme-choice]) .theme-auto { display: inline; }
+
+/* Neutral badges (enabled, uploads, stock...) that read well in both themes. */
+.badge-neutral {
+    background-color: var(--bs-tertiary-bg);
+    color: var(--bs-body-color);
+}
+
 .log {
     max-height: 32rem;
     overflow-y: auto;
@@ -19,7 +32,8 @@ h1:focus { outline: none; }
 .result { font-size: 0.85rem; }
 
 #blazor-error-ui {
-    background: lightyellow;
+    background: var(--bs-warning-bg-subtle);
+    color: var(--bs-body-color);
     bottom: 0;
     box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
     display: none;
