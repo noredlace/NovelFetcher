@@ -21,7 +21,11 @@
                         Once a day, catch up every <b>enabled</b> novel (like <code>run --enabled</code>), each uploading to Calibre
                         if it's set to. Failures show on the Novels page. Missed days aren't made up; the next day's run catches up.
                     </p>
-                    <div class="alert alert-info py-2 small">The scheduler itself comes in phase 5; until then this is only saved.</div>
+                    <p class="small text-body-secondary">
+                        At most @DailyScheduler.MaxConcurrentRuns novels run at a time; the rest wait their turn. The run happens when the
+                        clock reaches the time while the app is running: if it was stopped or restarting then (e.g. an update), that
+                        day is skipped; use Run on the Novels page instead. Results are marked "scheduled".
+                    </p>
 
                     @if (problems.Count > 0)
                     {

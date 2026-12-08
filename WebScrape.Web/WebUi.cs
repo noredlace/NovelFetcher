@@ -40,6 +40,13 @@ namespace WebScrape
                 new RunHistory(NovelStore.RootDirectory, db),
                 echo: new ConsoleScrapeLog(), // job lines also go to the console, as with the CLI
                 uploadsEnabled: () => AppSettings.Load(db).CalibreEnabled));
+            // The daily schedule (phase 5): only the web host runs it, not the one-off CLI commands.
+            builder.Services.AddSingleton(sp => new DailyScheduler(
+                sp.GetRequiredService<RunService>(),
+                () => AppSettings.Load(db),
+                () => sp.GetRequiredService<NovelLibrary>().Load().Novels,
+                new ConsoleScrapeLog()));
+            builder.Services.AddHostedService<ScheduleTicker>();
 
             var app = builder.Build();
             if (!app.Environment.IsDevelopment()) { app.UseExceptionHandler("/Error", createScopeForErrors: true); }
