@@ -120,7 +120,8 @@ public class NovelEditorTests : IDisposable
         Assert.Contains(problems, p => p.Contains("NovelName"));
         Assert.Contains(problems, p => p.StartsWith("URL"));
         Assert.Contains(problems, p => p.Contains("CoverImageURL"));
-        Assert.Contains(problems, p => p.Contains("Loop"));
+        Assert.Contains(problems, p => p.Contains("Manual run limit"));
+        Assert.Contains(Editor.Validate(new Novel { NovelIdentifier = "X", NovelName = "X", URL = "https://x.example/1", Loop = 5, ScheduledLoop = 0, Site = "Fenrirealm" }, isNew: true), p => p.Contains("Scheduled run limit"));
         Assert.Contains(problems, p => p.Contains("MinChapterTextLength"));
         Assert.Contains(problems, p => p.Contains("'Nowhere'"));
     }

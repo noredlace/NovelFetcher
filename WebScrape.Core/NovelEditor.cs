@@ -48,7 +48,8 @@ namespace WebScrape
             if (novel.NovelName.Trim().Length == 0) { problems.Add("NovelName is required (it's the book title)."); }
             if (!IsWebUrl(novel.URL)) { problems.Add("URL must be a full http(s) link to the first chapter."); }
             if (novel.CoverImageURL.Length > 0 && !IsWebUrl(novel.CoverImageURL)) { problems.Add("CoverImageURL must be empty or a full http(s) link."); }
-            if (novel.Loop < 1) { problems.Add("Loop (max new chapters per run) must be at least 1."); }
+            if (novel.Loop < 1) { problems.Add("Manual run limit (max new chapters per manual run) must be at least 1."); }
+            if (novel.ScheduledLoop < 1) { problems.Add("Scheduled run limit (max new chapters per daily run) must be at least 1."); }
             if (novel.StartingChapterNumber < 0) { problems.Add("StartingChapterNumber can't be negative."); }
             if (novel.MinChapterTextLength < 0) { problems.Add("MinChapterTextLength can't be negative (0 turns the check off)."); }
 
