@@ -8,6 +8,12 @@
             <li class="nav-item"><NavLink class="nav-link" href="sites" Match="NavLinkMatch.Prefix">Sites</NavLink></li>
             <li class="nav-item"><NavLink class="nav-link" href="settings">Settings</NavLink></li>
         </ul>
+        @* Cycles Auto -> Light -> Dark (wwwroot/theme.js); the label shown follows html[data-theme-choice] (app.css). *@
+        <button type="button" class="btn btn-sm btn-outline-light ms-auto" data-theme-toggle title="Theme: Auto follows your system; click to switch">
+            <span class="theme-label theme-auto">◐ Auto</span>
+            <span class="theme-label theme-light">☀ Light</span>
+            <span class="theme-label theme-dark">☾ Dark</span>
+        </button>
     </div>
 </nav>
 

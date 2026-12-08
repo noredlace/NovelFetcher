@@ -43,7 +43,7 @@
                         @if (local) { <span class="text-body-secondary">-</span> }
                         else if (sites.Overrides.TryGetValue(name, out var o))
                         {
-                            <span class="badge @(o.Mode == OverrideMode.Custom ? "text-bg-info" : "text-bg-light border")">@o.Mode</span>
+                            <span class="badge @(o.Mode == OverrideMode.Custom ? "text-bg-info" : "badge-neutral border")">@o.Mode</span>
                             @if (o.Mode == OverrideMode.Custom && o.BasedOnVersion < profile.Version)
                             {
                                 <span class="badge text-bg-warning ms-1" title="Made against the @SiteVersion.Format(o.BasedOnVersion) profile">stock changed since</span>

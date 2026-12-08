@@ -16,7 +16,7 @@ else if (sites != null && editor != null)
 {
     @if (IsStock)
     {
-        <h1 class="h3">@Name <span class="badge text-bg-light border fs-6 align-middle">stock</span></h1>
+        <h1 class="h3">@Name <span class="badge badge-neutral border fs-6 align-middle">stock</span></h1>
         <p class="small text-body-secondary">
             The stock profile (version @SiteVersion.Format(stock!.Version)) comes with the app and can't be edited here. To fix a
             broken field until it's updated, set your own value below and choose <b>Custom</b>; empty fields follow the stock profile.
@@ -37,7 +37,7 @@ else if (sites != null && editor != null)
     }
     else
     {
-        <h1 class="h3">@(IsNew ? "Add site" : Name) @if (!IsNew) { <span class="badge text-bg-light border fs-6 align-middle">your site</span> }</h1>
+        <h1 class="h3">@(IsNew ? "Add site" : Name) @if (!IsNew) { <span class="badge badge-neutral border fs-6 align-middle">your site</span> }</h1>
         <p class="small text-body-secondary">
             For a site the app doesn't know yet. Open a chapter in Chrome, right-click the title / the chapter text / the Next
             button and choose Inspect to find them. Saved in the app's database; the version is set to today's date.

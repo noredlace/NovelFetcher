@@ -56,7 +56,7 @@
                     <dt class="col-4">Data folder</dt>
                     <dd class="col-8 text-break">
                         <code>@NovelStore.RootDirectory</code>
-                        @if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WEBSCRAPE_NOVELS_DIR"))) { <span class="badge text-bg-light border ms-1">from WEBSCRAPE_NOVELS_DIR</span> }
+                        @if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WEBSCRAPE_NOVELS_DIR"))) { <span class="badge badge-neutral border ms-1">from WEBSCRAPE_NOVELS_DIR</span> }
                     </dd>
                     <dt class="col-4">Database</dt><dd class="col-8 text-break"><code>@Library.Database.Path</code> <span class="text-body-secondary">(copied to .bak at each start)</span></dd>
                     <dt class="col-4">Stock config</dt><dd class="col-8 text-break"><code>@Path.GetDirectoryName(NovelCatalog.StockPath)</code> <span class="text-body-secondary">(site profiles; the starter novel list)</span></dd>
