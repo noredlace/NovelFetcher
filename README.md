@@ -45,7 +45,10 @@ and Upload button each (to re-upload any volume by hand, e.g. after a rebuild), 
 logs of earlier runs. "Add novel" and each novel's Edit button open a form for the novel's settings; it saves to the local
 `novels/novels.json` (see below), never to `config/novels.json`.
 
-The Settings page holds the daily schedule (on/off and the time; the scheduler itself comes in phase 5) and shows
+The Settings page holds the daily schedule: when it's on, every enabled novel is caught up once a day at that time,
+two at a time (the rest wait their turn), with uploads following each novel's setting. It runs only while the app is
+running; a day the app was stopped at that time is skipped (use Run instead). The Novels page shows the next run, and
+scheduled results are marked "scheduled". The Settings page also shows
 the Calibre settings and folders in use.
 
 It has no login and is meant for this PC and the home network only. It listens on localhost unless told otherwise:
