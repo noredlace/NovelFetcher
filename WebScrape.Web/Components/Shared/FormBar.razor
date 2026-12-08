@@ -1,0 +1,19 @@
+@* The title row of a long form (add/edit novel, add/edit site): stays at the top of the window while scrolling, with
+   Save and Cancel, so they're always in reach. The buttons sit outside the <form> and point at it by id (FormId). *@
+<div class="sticky-top bg-body border-bottom py-2 mb-3 d-flex flex-wrap align-items-center gap-2">
+    <h1 class="h3 mb-0 me-auto">@Title</h1>
+    @if (ProblemCount > 0)
+    {
+        <span class="small text-danger-emphasis">Not saved: @ProblemCount problem(s), listed above the form.</span>
+    }
+    <button type="submit" form="@FormId" class="btn btn-primary">@SubmitText</button>
+    <a class="btn btn-outline-secondary" href="@CancelHref">Cancel</a>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment Title { get; set; } = default!;
+    [Parameter, EditorRequired] public string FormId { get; set; } = "";
+    [Parameter] public string SubmitText { get; set; } = "Save";
+    [Parameter] public string CancelHref { get; set; } = "";
+    [Parameter] public int ProblemCount { get; set; }
+}
