@@ -5,8 +5,8 @@ using Newtonsoft.Json.Linq;
 
 namespace WebScrape
 {
-    /// <summary>Title, author and Calibre series read from an EPUB's .opf metadata.</summary>
-    public sealed record EpubMetadata(string Title, string Author, string Series, string SeriesIndex)
+    /// <summary>Title, author, Calibre series and description read from an EPUB's .opf metadata.</summary>
+    public sealed record EpubMetadata(string Title, string Author, string Series, string SeriesIndex, string Description = "")
     {
         public static EpubMetadata Read(string epubPath)
         {
@@ -35,7 +35,15 @@ namespace WebScrape
                 title,
                 Match(@"<dc:creator[^>]*>([^<]+)</dc:creator>") ?? "Unknown",
                 Match(@"<meta\s+name=""calibre:series""\s+content=""([^""]*)""") ?? "",
-                Match(@"<meta\s+name=""calibre:series_index""\s+content=""([^""]*)""") ?? "");
+                Match(@"<meta\s+name=""calibre:series_index""\s+content=""([^""]*)""") ?? "",
+                ReadDescription(opf));
+        }
+
+        /// <summary>The dc:description text (it can span lines: the novel's summary, then "Chapters 501–505 of ..."); "" if none.</summary>
+        private static string ReadDescription(string opf)
+        {
+            var m = Regex.Match(opf, @"<dc:description[^>]*>(.*?)</dc:description>", RegexOptions.Singleline);
+            return m.Success ? WebUtility.HtmlDecode(m.Groups[1].Value).Trim() : "";
         }
     }
 
@@ -53,7 +61,8 @@ namespace WebScrape
     /// <summary>
     /// Uploads EPUBs to the Calibre server with calibredb: the project's only way to write to Calibre. Adds a new book,
     /// or replaces the EPUB of the book with the same title and author. Refuses uploads that would create a duplicate
-    /// (same title, different author), unless AllowDuplicate. Never deletes books or edits metadata.
+    /// (same title, different author), unless AllowDuplicate. Never deletes books; the only metadata it changes is the
+    /// description of the book an upload just replaced (so it shows the volume's current chapter range).
     /// </summary>
     public static class CalibreUploader
     {
@@ -166,8 +175,43 @@ namespace WebScrape
                 log($"calibredb add failed (exit {add.ExitCode}). If the server refused the change, it likely needs a login with write permission.");
                 return false;
             }
+            if (plan.IsReplace) { UpdateDescription(book, plan, add.Output + "\n" + add.Error, log, calibredb); }
             log("Upload finished.");
             return true;
+        }
+
+        /// <summary>
+        /// After a replace: --automerge overwrite swaps the EPUB file but keeps the book's old description, so a growing
+        /// volume kept saying "Chapters 501–501". Set it to the new EPUB's description, only on the book(s) calibredb says
+        /// it just merged into that were also matched by title + author beforehand. The only metadata the app changes
+        /// (user-approved 2026-12-08). A failure here doesn't undo the upload (the file was replaced); it's logged.
+        /// </summary>
+        private static void UpdateDescription(EpubMetadata book, UploadPlan plan, string addOutput, Action<string> log, ICalibredb calibredb)
+        {
+            if (book.Description.Length == 0) { return; }
+            var merged = MergedIds(addOutput).Where(plan.ReplaceIds.Contains).ToList();
+            if (merged.Count == 0)
+            {
+                log("Note: calibredb didn't report which book it replaced, so the description wasn't updated.");
+                return;
+            }
+            foreach (var id in merged)
+            {
+                var result = calibredb.Run(CalibredbCommands.SetDescription(id, book.Description));
+                log(result.ExitCode == 0
+                    ? $"Updated the description of book id {id}."
+                    : $"WARNING: the EPUB was replaced, but updating the description of book id {id} failed: {FirstLines(result.Error + result.Output)}");
+            }
+        }
+
+        /// <summary>The ids in calibredb add's "Merged book ids: 377, 378" line; none if it isn't there.</summary>
+        public static IReadOnlyList<int> MergedIds(string addOutput)
+        {
+            var m = Regex.Match(addOutput, @"Merged book ids?:\s*([\d,\s]+)");
+            return m.Success
+                ? m.Groups[1].Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(s => int.TryParse(s, out var id) ? id : 0).Where(id => id > 0).ToList()
+                : Array.Empty<int>();
         }
 
         /// <summary>

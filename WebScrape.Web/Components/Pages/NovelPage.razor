@@ -22,7 +22,11 @@ else
     </div>
     <p class="text-body-secondary">
         @if (novel.Author.Length > 0) { <span>@novel.Author · </span> }
-        @(status?.Site ?? "-")
+        @if (novel.Site.Length > 0)
+        {
+            <a href="sites/@Uri.EscapeDataString(novel.Site)" title="Open the site's profile (Default/Custom, Test a chapter page)">@(status?.Site ?? novel.Site)</a>
+        }
+        else { <span>no site profile</span> }
         @if (novel.IsEnabled) { <span class="badge badge-neutral border ms-1">enabled</span> }
         @if (novel.UploadToCalibre && calibreOn) { <span class="badge badge-neutral border ms-1">uploads to Calibre</span> }
         else if (novel.UploadToCalibre) { <span class="badge badge-neutral border ms-1 text-body-secondary" title="Calibre uploads are turned off on the Settings page">uploads (Calibre off)</span> }

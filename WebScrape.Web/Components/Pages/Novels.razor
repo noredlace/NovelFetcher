@@ -71,7 +71,10 @@
                         @if (row.PendingUploads > 0) { <span class="badge text-bg-warning ms-1">@row.PendingUploads to upload</span> }
                     </div>
                 </td>
-                <td>@row.Site</td>
+                <td>
+                    @if (novel?.Site is { Length: > 0 } site) { <a href="sites/@Uri.EscapeDataString(site)">@row.Site</a> }
+                    else { @row.Site }
+                </td>
                 <td class="text-end">@(row.ChaptersSaved > 0 ? row.LastChapter.ToString() : "-")</td>
                 <td class="small">@(row.LastRun?.ToString("yyyy-MM-dd HH:mm") ?? "never")</td>
                 <td><JobStatus Job="job" Result="lastResults.GetValueOrDefault(row.Novel)" Compact="true" /></td>

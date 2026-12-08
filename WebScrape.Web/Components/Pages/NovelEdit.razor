@@ -59,6 +59,10 @@ else if (novel != null && editor != null && sites != null)
                         <option value="">(none: set the XPaths below)</option>
                         @foreach (var site in sites.Names) { <option value="@site">@site</option> }
                     </select>
+                    @if (novel.Site.Length > 0 && sites.HasSite(novel.Site))
+                    {
+                        <div class="form-text"><a href="sites/@Uri.EscapeDataString(novel.Site)">Open the @novel.Site profile</a> (Default/Custom, Test a chapter page)</div>
+                    }
                 </div>
                 <div class="col-md-8">
                     <label class="form-label" for="cover">Cover image URL <span class="text-body-secondary">(optional)</span></label>

@@ -117,6 +117,27 @@ public class SiteEditorTests : IDisposable
     }
 
     [Fact]
+    public void TheListSwitch_TogglesTheMode_KeepingFieldsAndTheCheckedVersion()
+    {
+        Assert.False(Editor.SetOverrideMode("Fenrirealm", OverrideMode.Custom)); // no override yet: nothing to switch
+        Editor.SaveOverride("Fenrirealm", new SiteOverride { Mode = OverrideMode.Custom, NextButtonXPath = "//a[@rel='next']" });
+        File.WriteAllText(_stock, _stockJson.Replace("20261206", "20270110")); // the stock profile got an update since
+
+        Assert.True(Editor.SetOverrideMode("fenrirealm", OverrideMode.Default));
+        var sites = Editor.Load();
+        Assert.Equal(OverrideMode.Default, sites.Overrides["Fenrirealm"].Mode);
+        Assert.Equal("//button", sites.Effective("Fenrirealm").NextButtonXPath);          // stock in use
+        Assert.Equal("//a[@rel='next']", sites.Overrides["Fenrirealm"].NextButtonXPath);  // mine kept
+
+        Assert.True(Editor.SetOverrideMode("Fenrirealm", OverrideMode.Custom));
+        sites = Editor.Load();
+        Assert.Equal("//a[@rel='next']", sites.Effective("Fenrirealm").NextButtonXPath);
+        Assert.Equal(20261206, sites.Overrides["Fenrirealm"].BasedOnVersion);             // still flagged as made against the old one
+        Assert.Contains(sites.Warnings(), w => w.Contains("Try switching Fenrirealm to Default"));
+        Assert.False(Editor.SetOverrideMode("Nowhere", OverrideMode.Custom));
+    }
+
+    [Fact]
     public void Overrides_AreOnlyForStockSites_AndChecked()
     {
         Editor.SaveSite("MySite", Mine(), isNew: true, Today);

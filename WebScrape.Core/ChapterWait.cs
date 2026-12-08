@@ -11,6 +11,8 @@ namespace WebScrape
         Unchanged,
         /// <summary>The title or body never appeared (wrong page, login wall, layout change).</summary>
         Missing,
+        /// <summary>The site's locked marker showed up (paywalled chapter); no point waiting for a chapter that won't come.</summary>
+        Locked,
     }
 
     public record WaitResult(WaitOutcome Outcome, PageSnapshot? Snapshot);
@@ -30,9 +32,14 @@ namespace WebScrape
         /// <param name="previous">The chapter we just left, or null when any chapter will do (first page, resume).</param>
         /// <param name="sleep">Thread.Sleep in real use; tests pass a fake that advances their clock.</param>
         /// <param name="elapsed">Time since the wait started.</param>
+        /// <param name="isLocked">
+        /// The site's locked check (LockedSelector), or null. Checked while no new chapter is ready yet: a locked page
+        /// often has no chapter text at all (Asura shows a "shard" unlock screen), so without it the wait would time out as
+        /// Missing. Returns Locked as soon as it matches, with whatever snapshot the page gave (a teaser has one).
+        /// </param>
         public static WaitResult WaitForChapter(
             Func<PageSnapshot?> read, PageSnapshot? previous, TimeSpan timeout, TimeSpan pollInterval,
-            Action<TimeSpan> sleep, Func<TimeSpan> elapsed)
+            Action<TimeSpan> sleep, Func<TimeSpan> elapsed, Func<bool>? isLocked = null)
         {
             PageSnapshot? candidate = null; // a changed snapshot seen once; Ready when seen again unchanged
             PageSnapshot? last = null;
@@ -56,6 +63,12 @@ namespace WebScrape
                 else
                 {
                     candidate = null;
+                }
+
+                // Not ready yet: is it a locked chapter instead? (Only a page that's moved on: the one we left isn't.)
+                if (isLocked != null && (snapshot == null || IsDifferentChapter(snapshot, previous)) && isLocked())
+                {
+                    return new WaitResult(WaitOutcome.Locked, snapshot);
                 }
 
                 if (elapsed() >= timeout)

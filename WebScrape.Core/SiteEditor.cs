@@ -82,6 +82,21 @@ namespace WebScrape
             _db.Put(AppDatabase.SiteOverrides, stockName, ConfigJson.Write(o));
         }
 
+        /// <summary>
+        /// Switch an existing override between Default and Custom without editing it (the Sites list's switch). Keeps its
+        /// fields and its BasedOnVersion, so a "stock changed since" flag stays until the override is saved from its page.
+        /// False if the site has no override yet (there's nothing to switch on; it's made on the site's page).
+        /// </summary>
+        public bool SetOverrideMode(string site, OverrideMode mode)
+        {
+            var sites = Load();
+            if (!sites.Stock.ContainsKey(site) || !sites.Overrides.TryGetValue(site, out var o)) { return false; }
+            o.Mode = mode;
+            var stockName = sites.Stock.Keys.First(k => k.Equals(site, StringComparison.OrdinalIgnoreCase));
+            _db.Put(AppDatabase.SiteOverrides, stockName, ConfigJson.Write(o));
+            return true;
+        }
+
         /// <summary>XPath 1.0 syntax check (what browsers run); null/empty ones are skipped.</summary>
         private static void CheckXPaths(List<string> problems, params string?[] xpaths)
         {

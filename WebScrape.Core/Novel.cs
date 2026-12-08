@@ -302,6 +302,11 @@ namespace WebScrape
                     driver.Navigate().GoToUrl(state.LastChapterUrl);
 
                     var resume = WaitForChapter(js, previous: null);
+                    if (resume.Outcome == WaitOutcome.Locked)
+                    {
+                        Stop($"the last saved chapter {state.LastChapterNumber} ({state.LastChapterUrl}) now shows as locked. Nothing to resume from.");
+                        return newChapterNumbers;
+                    }
                     if (resume.Snapshot == null)
                     {
                         Stop($"couldn't find the chapter title/text on {driver.Url} within {ChapterWait.DefaultTimeout.TotalSeconds:0}s.");
@@ -331,6 +336,12 @@ namespace WebScrape
                 {
                     // Wait until the page shows a different chapter than the one we just saved (replaces a fixed 5s sleep).
                     var wait = WaitForChapter(js, previousPage);
+                    if (wait.Outcome == WaitOutcome.Locked)
+                    {
+                        // E.g. Asura's "shard" unlock screen: no chapter text at all, so this used to wait 30s and stop as "couldn't find".
+                        Stop(LockedMessage(wait.Snapshot, previousNumber, driver.Url));
+                        break;
+                    }
                     if (wait.Outcome == WaitOutcome.Missing || wait.Snapshot == null)
                     {
                         Stop($"couldn't find the chapter title/text on {driver.Url} within {ChapterWait.DefaultTimeout.TotalSeconds:0}s.");
@@ -457,6 +468,15 @@ namespace WebScrape
             driver.Navigate().GoToUrl(url);
 
             var wait = WaitForChapter(js, previous: null);
+            if (wait.Outcome == WaitOutcome.Locked)
+            {
+                return new PageTestResult
+                {
+                    Url = url, FinalUrl = driver.Url, PageTitle = driver.Title, ChapterTitle = wait.Snapshot?.Title ?? "",
+                    ChapterNumber = wait.Snapshot == null ? null : NovelStore.ParseChapterNumber(wait.Snapshot.Title), Locked = true,
+                    Problems = new[] { "The locked selector matches: this chapter is locked, so a run would stop here without saving it." },
+                };
+            }
             if (wait.Snapshot == null)
             {
                 var found = js.ExecuteScript(DiagnoseScript, TitleXPath, BodyXPath, NotReadySelector) as IDictionary<string, object>;
@@ -549,8 +569,9 @@ namespace WebScrape
         private WaitResult WaitForChapter(IJavaScriptExecutor js, PageSnapshot? previous)
         {
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            Func<bool>? locked = string.IsNullOrWhiteSpace(LockedSelector) ? null : () => IsLocked(js);
             return ChapterWait.WaitForChapter(() => ReadSnapshot(js), previous,
-                ChapterWait.DefaultTimeout, ChapterWait.DefaultPollInterval, Thread.Sleep, () => stopwatch.Elapsed);
+                ChapterWait.DefaultTimeout, ChapterWait.DefaultPollInterval, Thread.Sleep, () => stopwatch.Elapsed, locked);
         }
 
         /// <summary>The page's current title + body fingerprint, or null if they aren't there (yet).</summary>
@@ -577,7 +598,19 @@ namespace WebScrape
         private bool IsLocked(IJavaScriptExecutor js)
         {
             if (string.IsNullOrWhiteSpace(LockedSelector)) { return false; }
-            return js.ExecuteScript("return document.querySelector(arguments[0]) !== null;", LockedSelector) is true;
+            try { return js.ExecuteScript("return document.querySelector(arguments[0]) !== null;", LockedSelector) is true; }
+            catch (WebDriverException) { return false; } // mid-navigation, or a selector the browser rejects
+        }
+
+        /// <summary>"chapter 121 'Title' is locked (url)", from what the locked page showed, or the expected number.</summary>
+        public static string LockedMessage(PageSnapshot? page, int? previousNumber, string url)
+        {
+            var title = page?.Title ?? "";
+            var number = title.Length > 0 ? NovelStore.ParseChapterNumber(title) : null;
+            number ??= previousNumber + 1;
+            var which = number != null ? $"chapter {number}" : "the next chapter";
+            if (title.Length > 0) { which += $" '{title}'"; }
+            return $"{which} is locked ({url}). Nothing saved for it; runs stop here until it's free.";
         }
 
         /// <summary>Click the Next button with JavaScript (works even when it's scrolled out of view). False if there's none.</summary>
