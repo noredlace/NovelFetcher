@@ -8,13 +8,16 @@ namespace WebScrape
             // All scraper/EPUB/upload progress goes through this; the program's own messages (errors) stay plain console.
             var log = new ConsoleScrapeLog();
 
-            // Novels: config/novels.json (stock) plus novels/novels.json (local, optional), with site profiles applied.
-            var sites = SiteProfileSet.Load();
-            var novels = NovelCatalog.LoadFrom(NovelCatalog.StockPath, NovelCatalog.LocalPath, sites, log);
+            // The database in the data folder (ADR 0010): novels, your sites and overrides, settings, the Calibre connection,
+            // last results. The first start imports the old JSON files.
+            var db = AppStorage.Open(SecretProtector.ForApp(), log);
+            var sites = SiteProfileSet.Load(db);
+            var novels = NovelCatalog.Load(db, sites, log);
 
-            // Runs, rebuilds and uploads go through the run service (ADR 0009): one job per novel, a result in
-            // novels/<id>/last-run.json and a log in novels/<id>/logs/ for each.
-            var service = new RunService(new NovelJobRunner(), new FileRunHistory(NovelStore.RootDirectory), echo: log);
+            // Runs, rebuilds and uploads go through the run service (ADR 0009): one job per novel, a result in the
+            // database and a log in novels/<id>/logs/ for each.
+            var history = new RunHistory(NovelStore.RootDirectory, db);
+            var service = new RunService(new NovelJobRunner(), history, echo: log, uploadsEnabled: () => AppSettings.Load(db).CalibreEnabled);
 
             // Ctrl+C: the first press asks running jobs to stop after the chapter in progress; a second press quits.
             var stopping = false;
@@ -32,7 +35,7 @@ namespace WebScrape
                 var novel = novels.FirstOrDefault(n => n.NovelIdentifier.Length > 0 && n.NovelIdentifier == identifier);
                 if (novel == null)
                 {
-                    Console.WriteLine($"No novel with NovelIdentifier '{identifier}' in {NovelCatalog.FileName}. Run `list` to see them.");
+                    Console.WriteLine($"No novel with NovelIdentifier '{identifier}' in the novel list. Run `list` to see them.");
                 }
                 return novel;
             }
@@ -55,7 +58,7 @@ namespace WebScrape
             {
                 case ListCommand:
                 {
-                    Console.Write(NovelStatus.Table(NovelStatus.For(novels, sites)));
+                    Console.Write(NovelStatus.Table(NovelStatus.For(novels, sites, history)));
                     return 0;
                 }
 
@@ -75,6 +78,7 @@ namespace WebScrape
 
                 case UploadFileCommand uploadFile:
                 {
+                    if (!service.UploadsEnabled) { Console.WriteLine(RunService.UploadsOffMessage); return 1; }
                     var options = new UploadOptions(uploadFile.DryRun, uploadFile.Author, uploadFile.AllowDuplicate);
                     return CalibreUploader.Upload(uploadFile.Path, options, log.For("Calibre")) ? 0 : 1;
                 }

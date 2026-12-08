@@ -20,7 +20,7 @@ else if (sites != null && editor != null)
         <p class="small text-body-secondary">
             The stock profile (version @SiteVersion.Format(stock!.Version)) comes with the app and can't be edited here. To fix a
             broken field until it's updated, set your own value below and choose <b>Custom</b>; empty fields follow the stock profile.
-            <b>Default</b> uses the stock profile and keeps your values for later. Saved to <code>@editor.OverridesPath</code>.
+            <b>Default</b> uses the stock profile and keeps your values for later. Saved in the app's database.
         </p>
         @if (staleNote != null) { <div class="alert alert-warning py-2">@staleNote</div> }
 
@@ -40,7 +40,7 @@ else if (sites != null && editor != null)
         <h1 class="h3">@(IsNew ? "Add site" : Name) @if (!IsNew) { <span class="badge text-bg-light border fs-6 align-middle">your site</span> }</h1>
         <p class="small text-body-secondary">
             For a site the app doesn't know yet. Open a chapter in Chrome, right-click the title / the chapter text / the Next
-            button and choose Inspect to find them. Saved to <code>@editor.LocalPath</code>; the version is set to today's date.
+            button and choose Inspect to find them. Saved in the app's database; the version is set to today's date.
         </p>
     }
 
@@ -203,7 +203,7 @@ else if (sites != null && editor != null)
 
     protected override void OnParametersSet()
     {
-        editor = SiteEditor.ForApp();
+        editor = SiteEditor.ForApp(Library.Database);
         try { sites = editor.Load(); }
         catch (Exception ex) when (ex is InvalidOperationException or IOException) { loadError = $"Couldn't load the sites: {ex.Message}"; return; }
 

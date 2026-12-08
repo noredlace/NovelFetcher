@@ -24,7 +24,8 @@ else
         @if (novel.Author.Length > 0) { <span>@novel.Author · </span> }
         @(status?.Site ?? "-")
         @if (novel.IsEnabled) { <span class="badge text-bg-light border ms-1">enabled</span> }
-        @if (novel.UploadToCalibre) { <span class="badge text-bg-light border ms-1">uploads to Calibre</span> }
+        @if (novel.UploadToCalibre && calibreOn) { <span class="badge text-bg-light border ms-1">uploads to Calibre</span> }
+        else if (novel.UploadToCalibre) { <span class="badge text-bg-light border ms-1 text-body-secondary" title="Calibre uploads are turned off on the Settings page">uploads (Calibre off)</span> }
     </p>
 
     @if (message != null)
@@ -89,7 +90,7 @@ else
                                 <input id="max" class="form-control form-control-sm" type="number" min="1" placeholder="@novel.Loop" @bind="maxChapters" />
                             </div>
                         </div>
-                        @if (novel.UploadToCalibre)
+                        @if (novel.UploadToCalibre && calibreOn)
                         {
                             <div class="form-check mb-2">
                                 <input id="upload" class="form-check-input" type="checkbox" @bind="upload" />
@@ -99,7 +100,7 @@ else
                         <button class="btn btn-primary" @onclick="Run">Run</button>
                         <hr />
                         <button class="btn btn-sm btn-outline-secondary" title="Rebuild every volume from saved chapters (no web requests, no upload)" @onclick="() => Start(JobKind.Build, RunOptions.None)">Rebuild EPUBs</button>
-                        @if (state?.PendingUploads.Count > 0)
+                        @if (state?.PendingUploads.Count > 0 && calibreOn)
                         {
                             <button class="btn btn-sm btn-outline-secondary ms-1" title="Show what the upload would do, without uploading" @onclick="() => Start(JobKind.Upload, new RunOptions(DryRun: true))">Check uploads</button>
                             <button class="btn btn-sm btn-outline-warning ms-1" title="Upload the queued volumes to Calibre now" @onclick="() => Start(JobKind.Upload, RunOptions.None)">Upload @state.PendingUploads.Count to Calibre</button>
@@ -113,7 +114,8 @@ else
     <div class="card mb-3">
         <div class="card-header d-flex align-items-center">
             <span class="me-auto">Volumes</span>
-            <span class="small text-body-secondary">Rebuild EPUBs remakes them from saved chapters; then upload the ones you want.</span>
+            <span class="small text-body-secondary me-2">Rebuild EPUBs remakes them from saved chapters@(calibreOn ? "; then download or upload the ones you want." : "; then download the ones you want.")</span>
+            @if (volumes.Count > 0) { <a class="btn btn-sm btn-outline-primary" href="@WebUi.DownloadAllUrl(novel.NovelIdentifier)" download>Download all (.zip)</a> }
         </div>
         @if (volumes.Count == 0)
         {
@@ -135,7 +137,9 @@ else
                                 <td class="small text-nowrap">@v.Built.ToString("yyyy-MM-dd HH:mm")</td>
                                 <td>@if (v.Pending) { <span class="badge text-bg-warning">queued</span> }</td>
                                 <td class="text-end text-nowrap pe-3">
-                                    @if (confirmUpload == v.FileName && job == null)
+                                    <a class="btn btn-sm btn-outline-primary me-1" href="@WebUi.DownloadUrl(novel.NovelIdentifier, v.FileName)" download title="Save this EPUB from the browser">Download</a>
+                                    @if (!calibreOn) { }
+                                    else if (confirmUpload == v.FileName && job == null)
                                     {
                                         <span class="small me-1">Upload to Calibre (replaces the same book)?</span>
                                         <button class="btn btn-sm btn-warning" @onclick="() => UploadVolume(v.FileName, dryRun: false)">Yes</button>
@@ -175,7 +179,7 @@ else
         </div>
         @if (logs.Count == 0)
         {
-            <p class="small text-body-secondary">No logs yet. Each run, rebuild and upload keeps one (the newest @FileRunHistory.KeepLogs).</p>
+            <p class="small text-body-secondary">No logs yet. Each run, rebuild and upload keeps one (the newest @RunHistory.KeepLogs).</p>
         }
         else
         {
@@ -196,6 +200,7 @@ else
     private IReadOnlyList<string> logs = Array.Empty<string>();
     private IReadOnlyList<VolumeFile> volumes = Array.Empty<VolumeFile>();
     private string? confirmUpload;
+    private bool calibreOn;
     private string? selectedLog;
     private IReadOnlyList<string> selectedLogLines = Array.Empty<string>();
     private int? maxChapters;
@@ -216,6 +221,7 @@ else
         job = Runs.ActiveJob(novel.NovelIdentifier);
         lastResult = Runs.History.LastResult(novel.NovelIdentifier);
         volumes = Volumes.List(NovelStore.RootDirectory, novel.NovelIdentifier);
+        calibreOn = Runs.UploadsEnabled;
 
         var newLogs = Runs.History.Logs(novel.NovelIdentifier);
         // Show the newest log by default, and switch to it when a job has just finished.
@@ -239,7 +245,7 @@ else
     private void Run()
     {
         if (novel == null) { return; }
-        var options = new RunOptions(MaxNewChapters: maxChapters is > 0 ? maxChapters : null, NoUpload: novel.UploadToCalibre && !upload);
+        var options = new RunOptions(MaxNewChapters: maxChapters is > 0 ? maxChapters : null, NoUpload: novel.UploadToCalibre && calibreOn && !upload);
         Start(JobKind.Run, options);
     }
 

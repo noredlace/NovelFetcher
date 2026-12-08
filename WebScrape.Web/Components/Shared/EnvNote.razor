@@ -1,0 +1,12 @@
+@* Under a Calibre field: says when an environment variable is set and wins over the saved value. Never shows a secret. *@
+@if (Environment.GetEnvironmentVariable(Name) is { Length: > 0 } value)
+{
+    <div class="form-text text-warning-emphasis">
+        <span class="badge text-bg-warning">@Name</span> is set and wins over this@(Secret ? "" : $": {value}")
+    </div>
+}
+
+@code {
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public bool Secret { get; set; }
+}

@@ -1,4 +1,6 @@
 @page "/settings"
+@inject NovelLibrary Library
+@inject ISecretProtector Protector
 
 <PageTitle>Settings · WebScrape</PageTitle>
 
@@ -6,7 +8,7 @@
 
 <div class="row g-3">
     <div class="col-lg-6">
-        <div class="card h-100">
+        <div class="card mb-3">
             <div class="card-header">Daily schedule</div>
             <div class="card-body">
                 @if (loadError != null)
@@ -35,7 +37,7 @@
                         <div class="mb-3 col-sm-5">
                             <label class="form-label" for="time">Daily run time</label>
                             <input id="time" class="form-control" type="time" @bind="RunTime" @bind:format="HH:mm" />
-                            <div class="form-text">This PC's local time (24-hour).</div>
+                            <div class="form-text">This machine's local time (24-hour).</div>
                         </div>
                         @if (settings.NextRun(DateTime.Now) is DateTime next)
                         {
@@ -43,31 +45,7 @@
                         }
                         <button type="submit" class="btn btn-primary">Save</button>
                     </form>
-                    <div class="form-text mt-2">Saved to <code>@AppSettings.DefaultPath</code>.</div>
                 }
-            </div>
-        </div>
-    </div>
-
-    <div class="col-lg-6">
-        <div class="card mb-3">
-            <div class="card-header">Calibre</div>
-            <div class="card-body small">
-                @if (calibre.Problem() is string calibreProblem)
-                {
-                    <div class="alert alert-warning py-2">@calibreProblem</div>
-                }
-                <dl class="row mb-2">
-                    <dt class="col-4">Server</dt><dd class="col-8 text-break">@Or(calibre.ServerUrl)</dd>
-                    <dt class="col-4">Library</dt><dd class="col-8">@Or(calibre.Library)</dd>
-                    <dt class="col-4">Login</dt><dd class="col-8">@Or(calibre.Username) · password @(calibre.Password.Length > 0 ? "set" : "not set")</dd>
-                    <dt class="col-4">calibredb</dt><dd class="col-8 text-break">@calibre.CalibredbPath @if (!CalibredbFound) { <span class="badge text-bg-warning ms-1">not found</span> }</dd>
-                </dl>
-                <p class="text-body-secondary mb-0">
-                    Read-only here. Set in <code>config/calibre.json</code> (copy <code>config/calibre.example.json</code>) or with the
-                    <code>CALIBRE_SERVER_URL</code>, <code>CALIBRE_LIBRARY</code>, <code>CALIBRE_USERNAME</code>, <code>CALIBRE_PASSWORD</code>
-                    and <code>CALIBREDB_PATH</code> environment variables (they win); restart the app after changing them.
-                </p>
             </div>
         </div>
 
@@ -80,15 +58,20 @@
                         <code>@NovelStore.RootDirectory</code>
                         @if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WEBSCRAPE_NOVELS_DIR"))) { <span class="badge text-bg-light border ms-1">from WEBSCRAPE_NOVELS_DIR</span> }
                     </dd>
-                    <dt class="col-4">Stock config</dt><dd class="col-8 text-break"><code>@Path.GetDirectoryName(NovelCatalog.StockPath)</code></dd>
+                    <dt class="col-4">Database</dt><dd class="col-8 text-break"><code>@Library.Database.Path</code> <span class="text-body-secondary">(copied to .bak at each start)</span></dd>
+                    <dt class="col-4">Stock config</dt><dd class="col-8 text-break"><code>@Path.GetDirectoryName(NovelCatalog.StockPath)</code> <span class="text-body-secondary">(site profiles; the starter novel list)</span></dd>
                 </dl>
-                <div class="fw-semibold mb-1">Your files in the data folder</div>
-                <ul class="list-unstyled mb-2">
-                    @foreach (var (label, path) in LocalFiles)
-                    {
-                        <li>@(File.Exists(path) ? "✓" : "–") <code>@Path.GetFileName(path)</code> <span class="text-body-secondary">@label</span></li>
-                    }
-                </ul>
+                @if (OldFiles.Any(f => File.Exists(f.Path)))
+                {
+                    <div class="fw-semibold mb-1">Old files, imported into the database and no longer read</div>
+                    <ul class="list-unstyled mb-2">
+                        @foreach (var (label, path) in OldFiles.Where(f => File.Exists(f.Path)))
+                        {
+                            <li><code>@Path.GetFileName(path)</code> <span class="text-body-secondary">@label</span></li>
+                        }
+                    </ul>
+                    <p class="text-body-secondary mb-2">They're left as they were; delete them whenever you like.</p>
+                }
                 <p class="text-body-secondary mb-0">
                     The data folder is <code>novels/</code> at the repo root unless the <code>WEBSCRAPE_NOVELS_DIR</code> environment
                     variable says otherwise (e.g. a mounted volume in Docker); restart the app after changing it.
@@ -96,35 +79,122 @@
             </div>
         </div>
     </div>
+
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header">Calibre</div>
+            <div class="card-body">
+                <p class="small text-body-secondary">
+                    Optional. When on, runs upload changed volumes for novels set to "Upload to Calibre", and novel pages have upload
+                    buttons. When off, nothing is uploaded anywhere (the novels keep their setting for later); EPUBs can still be
+                    downloaded from each novel's page. The connection is saved in the app's database; the password is encrypted and
+                    never shown again. An environment variable (e.g. from the Docker/Unraid template) wins over what's saved here.
+                </p>
+                @if (calibreProblems.Count > 0)
+                {
+                    <div class="alert alert-danger py-2"><ul class="mb-0 ps-3">@foreach (var p in calibreProblems) { <li>@p</li> }</ul></div>
+                }
+                @if (calibreSaved) { <div class="alert alert-success py-2">Saved.</div> }
+                @if (effectiveProblem != null && calEnabled) { <div class="alert alert-warning py-2 small">@effectiveProblem</div> }
+
+                <form @onsubmit="SaveCalibre" autocomplete="off">
+                    <div class="form-check form-switch mb-3">
+                        <input id="cal-enabled" class="form-check-input" type="checkbox" @bind="calEnabled" />
+                        <label class="form-check-label" for="cal-enabled">Upload to Calibre</label>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="cal-url">Server URL</label>
+                        <input id="cal-url" class="form-control" type="url" placeholder="http://server:8080" @bind="calServer" />
+                        <EnvNote Name="CALIBRE_SERVER_URL" />
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label class="form-label" for="cal-lib">Library</label>
+                            <input id="cal-lib" class="form-control" placeholder="books" @bind="calLibrary" />
+                            <div class="form-text">The library's id on the server (empty = books).</div>
+                            <EnvNote Name="CALIBRE_LIBRARY" />
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="cal-user">Username</label>
+                            <input id="cal-user" class="form-control" autocomplete="off" @bind="calUser" />
+                            <EnvNote Name="CALIBRE_USERNAME" />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="cal-pass">Password</label>
+                        <input id="cal-pass" class="form-control" type="password" autocomplete="new-password"
+                               placeholder="@(stored?.HasPassword == true ? "set (leave empty to keep it)" : "not set")" @bind="calPassword" disabled="@calClearPassword" />
+                        @if (stored?.HasPassword == true)
+                        {
+                            <div class="form-check mt-1">
+                                <input id="cal-clear" class="form-check-input" type="checkbox" @bind="calClearPassword" />
+                                <label class="form-check-label small" for="cal-clear">Remove the saved password</label>
+                            </div>
+                        }
+                        <EnvNote Name="CALIBRE_PASSWORD" Secret="true" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="cal-db">calibredb</label>
+                        <input id="cal-db" class="form-control font-monospace" placeholder="@CalibreSettings.DefaultCalibredbPath" @bind="calCalibredb" />
+                        <div class="form-text">Path to Calibre's calibredb program (empty = @CalibreSettings.DefaultCalibredbPath).</div>
+                        <EnvNote Name="CALIBREDB_PATH" />
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </form>
+            </div>
+        </div>
+    </div>
 </div>
 
 @code {
     private AppSettings settings = new();
-    private CalibreSettings calibre = new("", "", "", "", "");
     private IReadOnlyList<string> problems = Array.Empty<string>();
     private string? loadError;
     private bool saved;
 
-    private static readonly (string Label, string Path)[] LocalFiles =
+    private StoredCalibreSettings? stored;
+    private string calServer = "", calLibrary = "", calUser = "", calPassword = "", calCalibredb = "";
+    private bool calClearPassword;
+    private bool calEnabled;
+    private bool calibreSaved;
+    private string? effectiveProblem;
+    private IReadOnlyList<string> calibreProblems = Array.Empty<string>();
+
+    private static readonly (string Label, string Path)[] OldFiles =
     {
-        ("your novels (Add/Edit novel)", NovelCatalog.LocalPath),
-        ("your sites (Add site)", SiteProfileSet.LocalPath),
+        ("your novels", NovelCatalog.LocalPath),
+        ("your sites", SiteProfileSet.LocalPath),
         ("your overrides of stock sites", SiteProfileSet.OverridesPath),
-        ("these settings", AppSettings.DefaultPath),
+        ("the settings", AppSettings.FilePath),
     };
 
     protected override void OnInitialized()
     {
-        try { settings = AppSettings.Load(); }
+        try { settings = AppSettings.Load(Library.Database); }
         catch (Exception ex) when (ex is InvalidOperationException or IOException) { loadError = ex.Message; }
-        calibre = CalibreSettings.Load();
+        LoadCalibre();
     }
 
-    private bool CalibredbFound =>
-        File.Exists(calibre.CalibredbPath)
-        || (!calibre.CalibredbPath.Contains('/') && !calibre.CalibredbPath.Contains('\\')
-            && (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
-                .Any(dir => File.Exists(Path.Combine(dir, calibre.CalibredbPath)) || File.Exists(Path.Combine(dir, calibre.CalibredbPath + ".exe"))));
+    private void LoadCalibre()
+    {
+        stored = CalibreSettingsStore.Read(Library.Database);
+        calServer = stored?.ServerUrl ?? "";
+        calLibrary = stored?.Library ?? "";
+        calUser = stored?.Username ?? "";
+        calCalibredb = stored?.CalibredbPath ?? "";
+        calPassword = "";
+        calClearPassword = false;
+        calEnabled = settings.CalibreEnabled;
+        try { effectiveProblem = CalibreSettings.Load().Problem(); }
+        catch (InvalidOperationException ex) { effectiveProblem = ex.Message; }
+    }
+
+    /// <summary>The time input works with TimeOnly; the database keeps HH:mm text.</summary>
+    private TimeOnly? RunTime
+    {
+        get => settings.RunTime;
+        set => settings.DailyRunTime = value?.ToString(AppSettings.TimeFormat, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+    }
 
     private void Save()
     {
@@ -133,21 +203,41 @@
         if (problems.Count > 0) { return; }
         try
         {
-            settings.Save();
+            settings.Save(Library.Database);
             saved = true;
         }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or Microsoft.Data.Sqlite.SqliteException)
         {
             problems = new[] { ex.Message };
         }
     }
 
-    /// <summary>The time input works with TimeOnly; the file keeps HH:mm text.</summary>
-    private TimeOnly? RunTime
+    private void SaveCalibre()
     {
-        get => settings.RunTime;
-        set => settings.DailyRunTime = value?.ToString(AppSettings.TimeFormat, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+        calibreSaved = false;
+        var errors = new List<string>();
+        var url = calServer.Trim();
+        if (url.Length > 0 && !(Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)))
+        {
+            errors.Add("Server URL must be a full http(s) address, e.g. http://server:8080.");
+        }
+        calibreProblems = errors;
+        if (errors.Count > 0) { return; }
+        try
+        {
+            CalibreSettingsStore.Save(Library.Database, Protector, url, calLibrary, calUser, calCalibredb,
+                calPassword.Length > 0 ? calPassword : null, calClearPassword);
+            // The on/off switch lives with the other settings; reload them so an unsaved schedule edit isn't saved with it.
+            var current = AppSettings.Load(Library.Database);
+            current.CalibreEnabled = calEnabled;
+            current.Save(Library.Database);
+            settings.CalibreEnabled = calEnabled;
+            calibreSaved = true;
+            LoadCalibre();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or Microsoft.Data.Sqlite.SqliteException or System.Security.Cryptography.CryptographicException)
+        {
+            calibreProblems = new[] { ex.Message };
+        }
     }
-
-    private static string Or(string value) => value.Length > 0 ? value : "(not set)";
 }
