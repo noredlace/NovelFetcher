@@ -105,8 +105,16 @@ Depends on S1 and S2. [0005](docs/adr/0005-run-in-docker-on-unraid.md), [0006](d
   tools base image and an app layer.
 - Baked in: code and default site profiles. Mounted `/data`: novel list, site overrides, Calibre settings, `novels/`.
 - Workflow builds the image after a merge to master (tests must pass) and pushes `latest` and `sha-<commit>` to
-  ghcr.io.
+  Docker Hub (ADR 0008; was ghcr.io).
 - Unraid follows `latest` and updates with the Auto Update plugin or by hand.
+
+Progress:
+- 4a (2026-12-08): `docker/base/Dockerfile` (ASP.NET 10 runtime, Chrome 158 + Xvfb, calibredb 9.20 pinned, tini,
+  tzdata; ~2 GB) and `Dockerfile` (the app, linux-x64 only, ~31 MB on top). `docker/entrypoint.sh` runs the app as
+  PUID/PGID (default 99/100) with Xvfb next to it, the app as tini's child so `docker stop` shuts it down cleanly.
+  Checked on Docker Desktop: fresh `/data` seeds the starter list, pages load, healthy, clean stop.
+- 4b (2026-12-08): publishing to Docker Hub (`.github/workflows/docker.yml`, ADR 0008 changed from ghcr.io), Unraid
+  template (`docker/unraid/novelfetcher.xml`) and guide (`docs/unraid.md`).
 
 ## Phase 5: schedule
 

@@ -1,4 +1,4 @@
-# Web Scraper for my Novels
+# NovelFetcher
 
 Scrapes web novels chapter by chapter, keeps the chapters on disk, and builds them into 100-chapter EPUB volumes
 that can be uploaded to my self-hosted Calibre server.
@@ -81,6 +81,32 @@ Everything is edited in the web UI and kept in the app's database (`novels/websc
 Upgrading from the JSON files: the first start imports `novels/novels.json`, `novels/sites.json`,
 `novels/site-overrides.json`, `novels/settings.json`, each novel's `last-run.json` and the old Calibre config file,
 logs what it imported, and leaves the files as they were (no longer read; delete them when you like).
+
+## Docker (Unraid)
+
+Setup on Unraid (template, paths, Calibre, moving from the PC, updates): [docs/unraid.md](docs/unraid.md). Images are
+published to Docker Hub by `.github/workflows/docker.yml` after each merge.
+
+The app runs in a container: the web UI on port 5080, everything that's yours in `/data` (the database, the
+encryption keys, and each novel's progress, chapters, EPUBs and logs). Chrome runs on a virtual display inside it,
+and Calibre's `calibredb` is included for the optional uploads.
+
+```
+docker build -t novelfetcher-base:local docker/base                                  # tools: Chrome, Xvfb, calibredb (~2 GB, rarely)
+docker build --build-arg BASE_IMAGE=novelfetcher-base:local -t novelfetcher:local .    # the app on top (~31 MB)
+docker run -d --name novelfetcher --shm-size=2g --stop-timeout 90 -p 5080:5080   -v /mnt/cache/appdata/novelfetcher:/data -e TZ=America/Chicago -e PUID=99 -e PGID=100 novelfetcher:local
+```
+
+- `--shm-size=2g`: Chrome needs more shared memory than Docker's default 64 MB.
+- `--stop-timeout 90`: on stop or update, running jobs finish their chapter in progress first (up to a minute).
+- `/data` on Unraid: a cache/appdata path (`/mnt/cache/appdata/...`), not a `/mnt/user` share; SQLite's file locks
+  aren't reliable there.
+- `PUID`/`PGID` (default 99/100, Unraid's nobody:users) own the files the app writes. `TZ` makes the daily run time
+  local time.
+- Calibre is off on a fresh install; turn it on and set the server on the Settings page, or pass the `CALIBRE_*`
+  environment variables (they win).
+- Moving from the PC: stop the app, copy the PC's `novels/` folder into the `/data` folder, start the container.
+  Don't run both against the same novels at once.
 
 ## Projects
 
