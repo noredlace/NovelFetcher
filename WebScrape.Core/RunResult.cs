@@ -45,6 +45,7 @@ namespace WebScrape
         public Novel ApplyTo(Novel novel)
         {
             var copy = novel.Copy();
+            if (Scheduled && MaxNewChapters == null) { copy.Loop = copy.ScheduledLoop; } // the daily run's own, smaller limit
             if (MaxNewChapters is int max)
             {
                 copy.Loop = max;

@@ -56,7 +56,7 @@ else
                             <dt class="col-5">Last chapter</dt>
                             <dd class="col-7"><a href="@state.LastChapterUrl" target="_blank" rel="noreferrer">@state.LastChapterNumber: @state.LastChapterTitle</a></dd>
                             <dt class="col-5">Last saved</dt><dd class="col-7">@state.UpdatedAt.ToString("yyyy-MM-dd HH:mm")</dd>
-                            <dt class="col-5">Run limit</dt><dd class="col-7">@novel.Loop new chapters@(novel.RunFirstChapterOnly ? " (first chapter only)" : "")</dd>
+                            <dt class="col-5">Run limits</dt><dd class="col-7">@novel.Loop per manual run, @novel.ScheduledLoop per daily run@(novel.RunFirstChapterOnly ? " (first chapter only)" : "")</dd>
                             <dt class="col-5">Waiting to upload</dt>
                             <dd class="col-7">
                                 @if (state.PendingUploads.Count == 0) { <span>none</span> }
@@ -94,6 +94,7 @@ else
                                 <input id="max" class="form-control form-control-sm" type="number" min="1" placeholder="@novel.Loop" @bind="maxChapters" />
                             </div>
                         </div>
+                        <div class="form-text mt-n1 mb-2">For this run only. Empty uses the manual run limit (@novel.Loop); enter more to catch up in one go.</div>
                         @if (novel.UploadToCalibre && calibreOn)
                         {
                             <div class="form-check mb-2">

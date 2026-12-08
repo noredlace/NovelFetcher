@@ -80,8 +80,14 @@ else if (novel != null && editor != null && sites != null)
             <div class="card-header">Runs</div>
             <div class="card-body row g-3">
                 <div class="col-md-3">
-                    <label class="form-label" for="loop">Max new chapters per run</label>
+                    <label class="form-label" for="loop">Manual run limit</label>
                     <input id="loop" class="form-control" type="number" min="1" @bind="novel.Loop" />
+                    <div class="form-text">Most new chapters one press of Run saves. For a big catch-up, enter more in the Run box on the novel's page for that run.</div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="sched-loop">Scheduled run limit</label>
+                    <input id="sched-loop" class="form-control" type="number" min="1" @bind="novel.ScheduledLoop" />
+                    <div class="form-text">Most new chapters the daily run saves. Small keeps the schedule quick; it only needs the day's new chapters.</div>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" for="start">Starting chapter number</label>
@@ -183,7 +189,7 @@ else if (novel != null && editor != null && sites != null)
 
         if (IsNew)
         {
-            novel = new Novel { Loop = 500 };
+            novel = new Novel { Loop = 50, ScheduledLoop = 10 }; // small, so a new site with a bad Next button stops early
         }
         else
         {

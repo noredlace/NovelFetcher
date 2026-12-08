@@ -170,4 +170,48 @@ public class DailySchedulerTests : IDisposable
         scheduler.Tick();
         Assert.Equal(2, _runs.ActiveJobs.Count);
     }
+
+    [Fact]
+    public void ScheduledRuns_UseTheNovelsScheduledLimit()
+    {
+        _novels[0].Loop = 1000;        // manual limit
+        _novels[0].ScheduledLoop = 7;  // daily limit
+        var scheduler = NewScheduler();
+        _now = new DateTime(2026, 12, 9, 3, 0, 1);
+        scheduler.Tick();
+        _runner.Release();
+        WaitUntilIdle();
+
+        Assert.Equal(7, _runner.SeenNovels.Single(n => n.NovelIdentifier == "A").Loop);
+        Assert.Equal(1000, _novels[0].Loop); // the loaded novel isn't changed
+    }
+}
+
+/// <summary>Two run limits per novel: manual (Loop, Run box overrides) and scheduled (ScheduledLoop).</summary>
+public class RunLimitTests
+{
+    private static Novel Novel() => new() { NovelIdentifier = "GW", Loop = 50, ScheduledLoop = 10 };
+
+    [Fact]
+    public void AManualRun_UsesTheManualLimit() => Assert.Equal(50, RunOptions.None.ApplyTo(Novel()).Loop);
+
+    [Fact]
+    public void AScheduledRun_UsesTheScheduledLimit() => Assert.Equal(10, new RunOptions(Scheduled: true).ApplyTo(Novel()).Loop);
+
+    [Fact]
+    public void TheRunBox_WinsOverBoth()
+    {
+        Assert.Equal(300, new RunOptions(MaxNewChapters: 300).ApplyTo(Novel()).Loop);
+        Assert.Equal(300, new RunOptions(MaxNewChapters: 300, Scheduled: true).ApplyTo(Novel()).Loop);
+    }
+
+    [Fact]
+    public void ExistingNovels_GetTen_ForScheduledRuns_WithoutAnyChange()
+    {
+        // Stored entries from before this setting have no ScheduledLoop: they read as 10, and it isn't written back while it's 10.
+        var stored = ConfigJson.Parse<Novel>("""{ "NovelIdentifier": "AR", "Loop": 992 }""", "test");
+        Assert.Equal(10, stored.ScheduledLoop);
+        Assert.Equal(992, stored.Loop);
+        Assert.DoesNotContain("ScheduledLoop", NovelEditor.ToJson(stored).ToString());
+    }
 }

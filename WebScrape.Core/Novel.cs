@@ -17,7 +17,13 @@ namespace WebScrape
         public string CoverImageURL { get; set; } = "";
         public bool IsEnabled { get; set; } = false;
         public bool RunFirstChapterOnly { get; set; } = false;
+        /// <summary>
+        /// Most NEW chapters a manual run saves (Run button, CLI `run`); a safety cap, so a bad Next button can't run away.
+        /// The Run box on the novel's page (--max) overrides it for one run. New novels start at 50.
+        /// </summary>
         public int Loop { get; set; } = 0;
+        /// <summary>Most NEW chapters a scheduled (daily) run saves; kept small so the schedule never does a huge catch-up.</summary>
+        public int ScheduledLoop { get; set; } = 10;
         public string TitleXPath { get; set; } = "";
         public string BodyXPath { get; set; } = "";
         public string NextButtonXPath { get; set; } = "";
