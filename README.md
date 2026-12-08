@@ -105,7 +105,7 @@ docker run -d --name novelfetcher --shm-size=2g --stop-timeout 90 -p 5080:5080  
   local time.
 - Calibre is off on a fresh install; turn it on and set the server on the Settings page, or pass the `CALIBRE_*`
   environment variables (they win).
-- Moving from the PC: stop the app, copy the PC's `novels/` folder into the `/data` folder, start the container.
+- Moving from the PC: stop the app, copy the contents of the PC's `novels/` folder (without `keys/`) into the `/data` folder, start the container and enter the Calibre password again on the Settings page (Windows-made keys don't work on Linux). Details in [docs/unraid.md](docs/unraid.md).
   Don't run both against the same novels at once.
 
 ## Projects
