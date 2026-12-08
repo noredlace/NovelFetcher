@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using WebScrape.Components;
 
 namespace WebScrape
@@ -20,6 +21,11 @@ namespace WebScrape
             builder.WebHost.UseStaticWebAssets();
 
             builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+            // ASP.NET's own keys (form tokens, circuits) in the data folder too, next to the Calibre password's, so they
+            // survive a container restart instead of being thrown away (and warned about) each time.
+            builder.Services.AddDataProtection()
+                .PersistKeysToFileSystem(new DirectoryInfo(SecretProtector.KeysDirectory))
+                .SetApplicationName("WebScrape");
             // The database (ADR 0010), opened once at startup (imports the old JSON files the first time).
             var protector = SecretProtector.ForApp();
             var db = AppStorage.Open(protector, new ConsoleScrapeLog());

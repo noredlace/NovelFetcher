@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!--
+  Unraid container template for NovelFetcher (see docs/unraid.md). Before using it, replace YOUR_DOCKERHUB_USER with the
+  Docker Hub account the images are published to, and set the Data path to a folder on a cache or unassigned disk
+  (not a /mnt/user share: SQLite's file locks aren't reliable there).
+-->
+<Container version="2">
+  <Name>NovelFetcher</Name>
+  <Repository>YOUR_DOCKERHUB_USER/novelfetcher:latest</Repository>
+  <Registry>https://hub.docker.com/r/YOUR_DOCKERHUB_USER/novelfetcher</Registry>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/noredlace/NovelFetcher</Support>
+  <Project>https://github.com/noredlace/NovelFetcher</Project>
+  <Overview>Web novel scraper with a web UI: catches up novels chapter by chapter in Chrome, builds 100-chapter EPUB volumes, and optionally uploads them to a Calibre server. Home network only: no login, plain HTTP; use a VPN for remote access.</Overview>
+  <Category>Tools: MediaServer:Books</Category>
+  <WebUI>http://[IP]:[PORT:5080]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/noredlace/NovelFetcher/master/WebScrape.Web/wwwroot/favicon.png</Icon>
+  <ExtraParams>--shm-size=2g --stop-timeout=90</ExtraParams>
+  <Config Name="Web UI port" Target="5080" Default="5080" Mode="tcp" Description="The web UI. Keep it on the home network." Type="Port" Display="always" Required="true" Mask="false">5080</Config>
+  <Config Name="Data" Target="/data" Default="" Mode="rw" Description="Everything that's yours: the database (novels, sites, settings, Calibre connection), the encryption keys, and each novel's progress, chapters, EPUBs and logs. Use a cache or unassigned-disk path, not /mnt/user." Type="Path" Display="always" Required="true" Mask="false"></Config>
+  <Config Name="TZ" Target="TZ" Default="America/Chicago" Mode="" Description="Time zone, so the daily run time is local time." Type="Variable" Display="always" Required="true" Mask="false">America/Chicago</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User that owns the files the app writes (99 = nobody)." Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group for those files (100 = users)." Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+  <Config Name="Calibre server URL (optional)" Target="CALIBRE_SERVER_URL" Default="" Mode="" Description="Optional: wins over the Settings page. Leave empty to set Calibre in the web UI." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="Calibre library (optional)" Target="CALIBRE_LIBRARY" Default="" Mode="" Description="Optional: wins over the Settings page." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="Calibre username (optional)" Target="CALIBRE_USERNAME" Default="" Mode="" Description="Optional: wins over the Settings page." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="Calibre password (optional)" Target="CALIBRE_PASSWORD" Default="" Mode="" Description="Optional: wins over the Settings page." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+</Container>

@@ -1,0 +1,15 @@
+# Keep the build context small and never send personal data or the Calibre login into an image.
+**/bin/
+**/obj/
+.git/
+.vs/
+.idea/
+.claude/
+novels/
+config/calibre.json
+config/examples/
+*.epub
+**/*.user
+WebScrape.Tests/
+docs/
+scripts/
