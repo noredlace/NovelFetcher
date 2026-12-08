@@ -123,6 +123,11 @@ Progress:
 - A failed scheduled run shows on the Novels page with its reason and log. No notifications.
 - Per-novel schedules: later, if needed.
 
+~~Done 2026-12-08~~: `DailyScheduler` (Core) + `ScheduleTicker` (web host, every 15 s and after each job). Enabled =
+scheduled; at most 2 runs at a time (manual ones count), the rest wait in line. Due only when the clock passes the time
+while the app runs: no catch-up after a restart or a missed day (the user's call; Run is there for that). Results are
+marked "scheduled"; the Novels page shows the next run and who's waiting.
+
 ## Open questions
 
 - Stable releases (version tags, a stable image tag) or just `latest`? Can wait until it's running.

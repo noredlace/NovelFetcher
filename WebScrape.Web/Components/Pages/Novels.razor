@@ -1,5 +1,6 @@
 @page "/"
 @inherits LivePage
+@inject DailyScheduler Scheduler
 
 <PageTitle>Novels · NovelFetcher</PageTitle>
 
@@ -11,6 +12,22 @@
         <label class="form-check-label" for="show-all">Show all (@rows.Count)</label>
     </div>
 </div>
+
+<p class="small text-body-secondary mb-3">
+    @if (Scheduler.NextRun is DateTime next)
+    {
+        <span>Daily run: next <b>@next.ToString("ddd yyyy-MM-dd HH:mm")</b>, the @EnabledCount enabled novel(s), @DailyScheduler.MaxConcurrentRuns at a time.</span>
+    }
+    else
+    {
+        <span>Daily run is off.</span>
+    }
+    <a href="settings">Change</a>
+    @if (Scheduler.Waiting.Count > 0)
+    {
+        <br /><span>Waiting for a free slot: @string.Join(", ", Scheduler.Waiting)</span>
+    }
+</p>
 
 @if (snapshot.Error != null)
 {
@@ -88,6 +105,7 @@
     private List<NovelStatus> rows = new();
     private Dictionary<string, RunResult> lastResults = new();
     private bool showAll;
+    private int EnabledCount => snapshot.Novels.Count(n => n.IsEnabled && n.NovelIdentifier.Length > 0);
     private bool calibreOn;
     private string? message;
 

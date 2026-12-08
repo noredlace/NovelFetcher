@@ -37,7 +37,7 @@ namespace WebScrape
     /// Options for one job only. The loaded novel list is never changed by them. Volumes (upload jobs): upload just these
     /// EPUB file names from the novel's epub folder instead of the queued ones.
     /// </summary>
-    public sealed record RunOptions(int? MaxNewChapters = null, bool NoUpload = false, bool DryRun = false, IReadOnlyList<string>? Volumes = null)
+    public sealed record RunOptions(int? MaxNewChapters = null, bool NoUpload = false, bool DryRun = false, IReadOnlyList<string>? Volumes = null, bool Scheduled = false)
     {
         public static readonly RunOptions None = new();
 
@@ -71,6 +71,8 @@ namespace WebScrape
         public int VolumesBuilt { get; init; }
         /// <summary>Volumes still queued for upload when the job ended.</summary>
         public int PendingUploads { get; init; }
+        /// <summary>Started by the daily schedule (phase 5) rather than a button or a command.</summary>
+        public bool Scheduled { get; init; }
 
         /// <summary>One line for `list` and the Novels page, e.g. "Stopped: chapter 503 'x' is locked (...)".</summary>
         [JsonIgnore]

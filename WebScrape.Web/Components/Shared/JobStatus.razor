@@ -3,6 +3,7 @@
 @if (Job != null)
 {
     <span class="badge text-bg-primary">@(Job.StopRequested ? "Stopping" : "Running") @Kind(Job.Kind)</span>
+    @if (Job.Options.Scheduled) { <span class="badge badge-neutral border ms-1">scheduled</span> }
     <span class="small text-body-secondary ms-1">since @Job.Started.LocalDateTime.ToString("HH:mm")</span>
     @if (Compact && Job.Lines.LastOrDefault() is LogLine last)
     {
@@ -12,6 +13,7 @@
 else if (Result != null)
 {
     <span class="badge @BadgeClass(Result.Outcome)">@Kind(Result.Kind): @Result.Outcome</span>
+    @if (Result.Scheduled) { <span class="badge badge-neutral border ms-1">scheduled</span> }
     <span class="small text-body-secondary ms-1">@Result.Finished.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</span>
     <div class="result @(Compact ? "text-truncate" : "")" style="@(Compact ? "max-width: 40rem" : "")" title="@Result.Summary">@Result.Summary</div>
 }
