@@ -87,6 +87,14 @@ access via VPN). Plain Bootstrap.
 - Calibre upload stays a per-novel setting plus an explicit button, so a run never writes to Calibre by surprise.
 - One run per novel at a time.
 
+## Before phase 4: SQLite for local data
+
+~~Done 2026-12-07~~ ([0010](docs/adr/0010-sqlite-for-local-data.md)): novels, your sites, overrides, settings, the
+Calibre connection (editable on the Settings page, password encrypted) and last results moved into
+`novels/webscrape.db`; the first start imports the old JSON files. `config/novels.json` is now only the starter
+list (trimmed to the six novels that work); stock site profiles stay in `config/sites.json` and keep arriving with
+updates. Progress, chapters, EPUBs and logs stay files.
+
 ## Phase 4: Docker on Unraid
 
 Depends on S1 and S2. [0005](docs/adr/0005-run-in-docker-on-unraid.md), [0006](docs/adr/0006-calibre-upload-from-container.md),
@@ -108,9 +116,5 @@ Depends on S1 and S2. [0005](docs/adr/0005-run-in-docker-on-unraid.md), [0006](d
 - Per-novel schedules: later, if needed.
 
 ## Open questions
-
-- SQLite instead of JSON for the local novel list, site overrides and run history: once the UI can edit novels and
-  site overrides, so hand-editing isn't needed. Stock config stays JSON in the repo. See
-  [0009](docs/adr/0009-run-service.md) (Storage).
 
 - Stable releases (version tags, a stable image tag) or just `latest`? Can wait until it's running.
