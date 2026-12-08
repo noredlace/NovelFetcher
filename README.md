@@ -78,10 +78,11 @@ The easiest way is the web UI's "Add novel" form. By hand: novels are listed in 
   the file the web UI's form writes (keeping the previous version as `novels.json.bak`); editing a stock novel there
   saves a full local copy of it.
   [`config/examples/`](config/examples/README.md) has samples to copy for both local files, with steps.
-- A new site needs its own profile in `config/sites.json`: XPaths for the chapter title, the chapter text and the
-  Next button.
-- If a site changes its layout before the stock profile is fixed, override just the broken fields in
-  `novels/site-overrides.json` and switch back to the stock profile later:
+- A new site needs a profile: XPaths for the chapter title, the chapter text and the Next button. Add it on the web
+  UI's Sites page ("Add site"), which saves it to `novels/sites.json` in the data folder (same format as
+  `config/sites.json`; a name can't match a stock site). Stock sites in `config/sites.json` are added in the repo.
+- If a site changes its layout before the stock profile is fixed, override just the broken fields (Sites page, or by
+  hand in `novels/site-overrides.json`) and switch back to the stock profile later:
 
 ```json
 { "Fenrirealm": { "Mode": "Custom", "BasedOnVersion": 20261206, "NextButtonXPath": "//a[@rel='next']" } }
@@ -89,7 +90,7 @@ The easiest way is the web UI's "Add novel" form. By hand: novels are listed in 
 
   `"Mode": "Default"` turns the override off but keeps it. A profile's `Version` is the date it last changed
   (yyyyMMdd); set `BasedOnVersion` to the stock `Version` you overrode. When the stock profile gets a later date, you
-  get a warning to try Default again.
+  get a warning to try Default again. Saving an override on the Sites page sets `BasedOnVersion` for you.
 
 ## Projects
 
