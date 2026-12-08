@@ -44,12 +44,19 @@
       "Read(config/calibre.json)",
       "Edit(config/calibre.json)",
       "Bash(*calibre.json*)",
-      "PowerShell(*calibre.json*)"
+      "PowerShell(*calibre.json*)",
+      "Bash(*calibre_settings*)",
+      "PowerShell(*calibre_settings*)",
+      "Read(novels/keys/**)",
+      "Bash(*novels/keys*)",
+      "PowerShell(*novels*keys*)"
     ],
     "ask": [
       "Edit(.claude/settings.json)",
       "Edit(WebScrape.Core/CalibreUploader.cs)",
       "Edit(WebScrape.Core/Calibredb.cs)",
+      "Edit(WebScrape.Core/CalibreSettingsStore.cs)",
+      "Edit(WebScrape.Web/SecretProtector.cs)",
       "Edit(.claude/skills/calibre/**)",
       "Bash(*WebScrape* upload*)",
       "PowerShell(*WebScrape* upload*)"

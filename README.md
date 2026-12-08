@@ -13,8 +13,8 @@ that can be uploaded to my self-hosted Calibre server.
 
 - .NET 10 SDK
 - Google Chrome (the matching ChromeDriver is downloaded at startup)
-- For Calibre uploads: Calibre's `calibredb` and `config/calibre.json` (copy `config/calibre.example.json`
-  and fill it in; the real file is git-ignored). The `CALIBRE_*` environment variables override it.
+- For Calibre uploads: Calibre's `calibredb`; the server and login are set on the Settings page (or with the
+  `CALIBRE_*` environment variables, which win).
 
 ## Running it
 
@@ -52,51 +52,35 @@ It has no login and is meant for this PC and the home network only. It listens o
 `serve --urls http://0.0.0.0:5080` makes it reachable from the network (for remote access, use a VPN, never port
 forwarding). Closing it (Ctrl+C) stops running jobs after their chapter in progress.
 
-## Adding a novel
+## Adding a novel or a site
 
-The easiest way is the web UI's "Add novel" form. By hand: novels are listed in `config/novels.json`. For a site that already has a profile in `config/sites.json`
-(Fenrirealm, JadeScrolls, AsuraScans) an entry only needs the basics:
+Everything is edited in the web UI and kept in the app's database (`novels/webscrape.db`, see
+[ADR 0010](docs/adr/0010-sqlite-for-local-data.md)):
 
-```json
-{
-  "NovelIdentifier": "MagicAcademysGeniusBlinker",
-  "NovelName": "Magic Academy's Genius Blinker",
-  "Author": "Eunmilhi",
-  "URL": "https://jadescrolls.com/novel/magic-academys-genius-blinker/prologue",
-  "Site": "JadeScrolls",
-  "IsEnabled": true,
-  "RunFirstChapterOnly": true,
-  "Loop": 1000,
-  "UploadToCalibre": false,
-  "Summary": "...",
-  "Notes": ["anything worth remembering, e.g. old URLs"]
-}
-```
+- **Novels:** "Add novel" on the Novels page, Edit on a novel's page. `NovelIdentifier` is the novel's folder under
+  `novels/`; `URL` is the first chapter; the max new chapters per run, Calibre upload and enabled are settings there.
+  `config/novels.json` in the repo is only the starter list: a fresh install imports it once, then the database is
+  the list.
+- **Sites:** a site profile says where a site's chapter title, chapter text and Next button are, so a novel on that
+  site only needs its name and first chapter. Stock profiles (Fenrirealm, JadeScrolls, AsuraScans) are in
+  `config/sites.json` in the repo and arrive with app updates. For a site the app doesn't know, use "Add site" on the
+  Sites page. Before saving, "Test a chapter page" opens one chapter in Chrome with the settings as typed and shows
+  the title and chapter number it found, how much text it kept, how the text starts and ends, and whether it found
+  Next (it saves nothing and doesn't click Next).
+- **When a site changes its layout:** on the Sites page, switch that site to Custom, fix just the broken field, Test,
+  Save. Runs use it right away. Once the stock profile is fixed in an update (its `Version`, the date it last
+  changed, gets newer), the page and the logs say "try Default"; switch back and your override is kept for later. If
+  a site you made yourself later ships as a stock site, yours becomes a Custom override of it.
+- **Calibre (optional):** the Settings page has an "Upload to Calibre" switch. Off (the default on a fresh install),
+  nothing is ever uploaded and the upload buttons are hidden; each novel keeps its own upload setting for when it's
+  turned on. Either way, each novel's page lets you download its EPUBs (one volume, or all as a .zip). The page also
+  holds the server, library, login and the path to `calibredb`. The password is stored
+  encrypted (keys in the data folder's `keys` folder) and never shown again. `CALIBRE_*` environment variables win
+  over it (e.g. in Docker).
 
-- `NovelIdentifier` is the folder name under `novels/`. `URL` is the first chapter. `RunFirstChapterOnly` is for
-  testing with one chapter; `Loop` is the max new chapters per run.
-- Misspelled field names are reported as errors instead of being ignored.
-- `config/novels.json` is in the repo. For local changes that shouldn't be committed, put entries in
-  `novels/novels.json`: same format, and an entry with the same `NovelIdentifier` replaces the stock one. This is
-  the file the web UI's form writes (keeping the previous version as `novels.json.bak`); editing a stock novel there
-  saves a full local copy of it.
-  [`config/examples/`](config/examples/README.md) has samples to copy for both local files, with steps.
-- A new site needs a profile: XPaths for the chapter title, the chapter text and the Next button. Add it on the web
-  UI's Sites page ("Add site"), which saves it to `novels/sites.json` in the data folder (same format as
-  `config/sites.json`; a name can't match a stock site). Stock sites in `config/sites.json` are added in the repo.
-  Before saving, "Test a chapter page" on the same page opens one chapter in Chrome with the settings as typed and
-  shows the title and chapter number it found, how much text it kept, how the text starts and ends, and whether it
-  found Next. It saves nothing and doesn't click Next.
-- If a site changes its layout before the stock profile is fixed, override just the broken fields (Sites page, or by
-  hand in `novels/site-overrides.json`) and switch back to the stock profile later:
-
-```json
-{ "Fenrirealm": { "Mode": "Custom", "BasedOnVersion": 20261206, "NextButtonXPath": "//a[@rel='next']" } }
-```
-
-  `"Mode": "Default"` turns the override off but keeps it. A profile's `Version` is the date it last changed
-  (yyyyMMdd); set `BasedOnVersion` to the stock `Version` you overrode. When the stock profile gets a later date, you
-  get a warning to try Default again. Saving an override on the Sites page sets `BasedOnVersion` for you.
+Upgrading from the JSON files: the first start imports `novels/novels.json`, `novels/sites.json`,
+`novels/site-overrides.json`, `novels/settings.json`, each novel's `last-run.json` and the old Calibre config file,
+logs what it imported, and leaves the files as they were (no longer read; delete them when you like).
 
 ## Projects
 
@@ -106,13 +90,14 @@ The easiest way is the web UI's "Add novel" form. By hand: novels are listed in 
 
 ## Output
 
-Everything goes in `novels/` at the repo root (git-ignored):
+Everything goes in `novels/` at the repo root (git-ignored), or the folder in `WEBSCRAPE_NOVELS_DIR`:
 
 ```
+novels/webscrape.db                        the database: novels, your sites and overrides, settings, Calibre, last results
+novels/keys/                               encryption keys for the Calibre password (keep them with the database)
 novels/<NovelIdentifier>/state.json        progress: last chapter, saved chapters, pending uploads
 novels/<NovelIdentifier>/chapters/         00001.xhtml, 00002.xhtml, ...
 novels/<NovelIdentifier>/epub/             the volumes
-novels/<NovelIdentifier>/last-run.json     how the last run/build/upload ended (shown by `list`)
 novels/<NovelIdentifier>/logs/             one log per run/build/upload, newest 20 kept
 ```
 

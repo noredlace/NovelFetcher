@@ -90,4 +90,33 @@ public class VolumesTests : IDisposable
         Assert.Equal(RunOutcome.Stopped, result.Outcome);
         Assert.Contains(_log, l => l.Contains("isn't a built volume"));
     }
+
+    [Theory]
+    [InlineData("GW", "GW (1 - 100).epub", true)]
+    [InlineData("GW", "../GB/epub/x.epub", false)]
+    [InlineData("GW", "notes.txt", false)]
+    [InlineData("GW", "GW (901 - 1000).epub", false)] // not built
+    [InlineData("..", "GW (1 - 100).epub", false)]
+    [InlineData("GW/../GW", "GW (1 - 100).epub", false)]
+    public void Downloads_OnlyReachBuiltVolumes(string novel, string file, bool found)
+    {
+        var path = Volumes.PathOf(_root, novel, file);
+        Assert.Equal(found, path != null);
+        if (found) { Assert.Equal(Path.Combine(_store.EpubDirectory, file), path); }
+    }
+
+    [Fact]
+    public void DownloadAll_ZipsEveryVolume_AndNothingElse()
+    {
+        using var zip = new MemoryStream();
+        Assert.True(Volumes.WriteZip(_root, "GW", zip));
+
+        zip.Position = 0;
+        using var archive = new System.IO.Compression.ZipArchive(zip);
+        Assert.Equal(new[] { "GW (1 - 100).epub", "GW (101 - 200).epub", "GW (501 - 600).epub" }, archive.Entries.Select(e => e.FullName));
+        using var reader = new StreamReader(archive.Entries[0].Open());
+        Assert.Equal("epub", reader.ReadToEnd());
+
+        Assert.False(Volumes.WriteZip(_root, "Never", new MemoryStream()));
+    }
 }

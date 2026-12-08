@@ -32,14 +32,14 @@ public class RunServiceTests : IDisposable
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
     private readonly string _root = Path.Combine(Path.GetTempPath(), "webscrape-tests-" + Guid.NewGuid().ToString("N"));
     private readonly FakeRunner _runner = new();
-    private readonly FileRunHistory _history;
+    private readonly RunHistory _history;
     private readonly CollectingScrapeLog _echo = new();
     private readonly RunService _service;
 
     public RunServiceTests()
     {
         Directory.CreateDirectory(_root);
-        _history = new FileRunHistory(_root);
+        _history = new RunHistory(_root, TestConfig.NewDatabase(_root));
         _service = new RunService(_runner, _history, _echo);
     }
 
@@ -149,6 +149,29 @@ public class RunServiceTests : IDisposable
     }
 
     [Fact]
+    public void CalibreOff_RunsDontUpload_AndUploadJobsAreRefused_ButNovelsKeepTheirSetting()
+    {
+        var calibreOn = false;
+        var service = new RunService(_runner, _history, _echo, uploadsEnabled: () => calibreOn);
+        _runner.WaitForRelease = false;
+        var novel = new Novel { NovelIdentifier = "GW", UploadToCalibre = true };
+
+        Assert.Null(service.TryStart(novel, JobKind.Upload, new RunOptions(DryRun: true), out var refusal));
+        Assert.Equal(RunService.UploadsOffMessage, refusal);
+
+        var job = service.TryStart(novel, JobKind.Run, RunOptions.None, out _)!;
+        Finish(job);
+        Assert.False(Assert.Single(_runner.SeenNovels).UploadToCalibre); // this run doesn't upload or queue
+        Assert.True(novel.UploadToCalibre);                               // the novel's own setting is kept
+        Assert.Contains(job.Lines, l => l.Message.Contains("turned off in Settings"));
+
+        calibreOn = true; // read at each start: turning it on takes effect for the next job
+        Finish(service.TryStart(novel, JobKind.Run, RunOptions.None, out _)!);
+        Assert.True(_runner.SeenNovels[1].UploadToCalibre);
+        Finish(service.TryStart(novel, JobKind.Build, RunOptions.None, out _)!); // building is never affected
+    }
+
+    [Fact]
     public void LogLines_AreLive_InTheFile_AndEchoed()
     {
         var job = Start("GW");
@@ -176,22 +199,28 @@ public class RunServiceTests : IDisposable
     }
 }
 
-public class FileRunHistoryTests : IDisposable
+public class RunHistoryTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "webscrape-tests-" + Guid.NewGuid().ToString("N"));
 
-    public FileRunHistoryTests() => Directory.CreateDirectory(_root);
+    public RunHistoryTests()
+    {
+        Directory.CreateDirectory(_root);
+        _db = TestConfig.NewDatabase(_root);
+    }
+
+    private readonly AppDatabase _db;
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     [Fact]
     public void Logs_AreNamedByTimeAndKind_NewestFirst_KeepingThe20Newest()
     {
-        var history = new FileRunHistory(_root);
+        var history = new RunHistory(_root, _db);
         var start = new DateTimeOffset(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
         for (var i = 0; i < 25; i++) { history.StartLog("GW", JobKind.Run, start.AddMinutes(i)); }
 
         var logs = history.Logs("GW");
-        Assert.Equal(FileRunHistory.KeepLogs, logs.Count);
+        Assert.Equal(RunHistory.KeepLogs, logs.Count);
         Assert.Equal($"{start.AddMinutes(24).LocalDateTime:yyyyMMdd-HHmmss}-run.log", logs[0]);
         Assert.Equal($"{start.AddMinutes(5).LocalDateTime:yyyyMMdd-HHmmss}-run.log", logs[^1]);
     }
@@ -199,7 +228,7 @@ public class FileRunHistoryTests : IDisposable
     [Fact]
     public void TwoLogsInTheSameSecond_DontOverwriteEachOther()
     {
-        var history = new FileRunHistory(_root);
+        var history = new RunHistory(_root, _db);
         var t = new DateTimeOffset(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
         var a = history.StartLog("GW", JobKind.Build, t);
         var b = history.StartLog("GW", JobKind.Build, t);
@@ -210,7 +239,7 @@ public class FileRunHistoryTests : IDisposable
     [Fact]
     public void AppendAndRead()
     {
-        var history = new FileRunHistory(_root);
+        var history = new RunHistory(_root, _db);
         var name = history.StartLog("GW", JobKind.Upload, DateTimeOffset.Now);
         history.AppendLog("GW", name, new LogLine(DateTimeOffset.Now, "GW", LogLevel.Warning, "careful"));
         Assert.EndsWith("[GW] WARNING: careful" + Environment.NewLine, history.ReadLog("GW", name));
@@ -222,12 +251,12 @@ public class FileRunHistoryTests : IDisposable
     [InlineData("notes.txt")]
     [InlineData("")]
     public void OnlyPlainLogNames_AreRead(string name) =>
-        Assert.Throws<ArgumentException>(() => new FileRunHistory(_root).ReadLog("GW", name));
+        Assert.Throws<ArgumentException>(() => new RunHistory(_root, _db).ReadLog("GW", name));
 
     [Fact]
     public void Reading_CreatesNoFolders()
     {
-        var history = new FileRunHistory(_root);
+        var history = new RunHistory(_root, _db);
         Assert.Null(history.LastResult("NeverRan"));
         Assert.Empty(history.Logs("NeverRan"));
         Assert.False(Directory.Exists(Path.Combine(_root, "NeverRan")));
@@ -236,7 +265,7 @@ public class FileRunHistoryTests : IDisposable
     [Fact]
     public void LastResult_RoundTrips()
     {
-        var history = new FileRunHistory(_root);
+        var history = new RunHistory(_root, _db);
         var result = new RunResult
         {
             Novel = "GW", Kind = JobKind.Run, Outcome = RunOutcome.LimitReached,
@@ -246,9 +275,11 @@ public class FileRunHistoryTests : IDisposable
         };
         history.SaveResult(result);
         Assert.Equal(result, history.LastResult("GW"));
-        var json = File.ReadAllText(Path.Combine(_root, "GW", FileRunHistory.LastRunFileName));
+        Assert.Equal(result, history.LastResult("gw")); // matched ignoring case, like novel ids
+        Assert.False(File.Exists(Path.Combine(_root, "GW", RunHistory.LastRunFileName))); // in the database now
+        var json = _db.Get(AppDatabase.RunResults, "GW")!;
         Assert.DoesNotContain("Summary", json);
-        Assert.Contains("\"Outcome\": \"LimitReached\"", json); // names, not numbers, so the file reads by hand
+        Assert.Contains("\"Outcome\": \"LimitReached\"", json); // names, not numbers, so the row reads by hand
     }
 }
 

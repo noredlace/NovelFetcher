@@ -55,8 +55,11 @@ namespace WebScrape
 
     /// <summary>
     /// Stock profiles plus my overrides, resolved per site, plus my own sites: profiles made in the web UI for sites the
-    /// stock list doesn't have, kept in the data folder (novels/sites.json, same format as config/sites.json). My own
-    /// sites are edited directly, so overrides only apply to stock sites, and a name can't be both.
+    /// stock list doesn't have. Stock profiles are read from config/sites.json (shipped with the app, so fixes arrive with
+    /// updates); my sites and overrides are in the database (ADR 0010; before that novels/sites.json and
+    /// novels/site-overrides.json, which the one-time import reads). My own sites are edited directly, so overrides only
+    /// apply to stock sites. If one of my sites gets the same name as a stock site (one added in an update), it becomes a
+    /// Custom override of it (or is dropped if I already have an override), with a warning.
     /// </summary>
     public class SiteProfileSet
     {
@@ -69,37 +72,95 @@ namespace WebScrape
         public IReadOnlyDictionary<string, SiteOverride> Overrides { get; }
         public IReadOnlyDictionary<string, SiteProfile> Local { get; }
 
+        /// <summary>My sites that turned out to share a name with a stock site, as (name, the override made from it or null if dropped).</summary>
+        public IReadOnlyList<(string Site, SiteOverride? MadeOverride)> Clashes { get; }
+
+        private readonly List<string> _clashWarnings = new();
+
         public SiteProfileSet(IDictionary<string, SiteProfile> stock, IDictionary<string, SiteOverride>? overrides = null, IDictionary<string, SiteProfile>? local = null)
         {
             Stock = new Dictionary<string, SiteProfile>(stock, StringComparer.OrdinalIgnoreCase);
-            Overrides = new Dictionary<string, SiteOverride>(overrides ?? new Dictionary<string, SiteOverride>(), StringComparer.OrdinalIgnoreCase);
-            Local = new Dictionary<string, SiteProfile>(local ?? new Dictionary<string, SiteProfile>(), StringComparer.OrdinalIgnoreCase);
-            var clash = Local.Keys.FirstOrDefault(Stock.ContainsKey);
-            if (clash != null)
+            var overrideMap = new Dictionary<string, SiteOverride>(overrides ?? new Dictionary<string, SiteOverride>(), StringComparer.OrdinalIgnoreCase);
+            var localMap = new Dictionary<string, SiteProfile>(local ?? new Dictionary<string, SiteProfile>(), StringComparer.OrdinalIgnoreCase);
+
+            var clashes = new List<(string, SiteOverride?)>();
+            foreach (var name in localMap.Keys.Where(Stock.ContainsKey).ToList())
             {
-                throw new InvalidOperationException($"Your site '{clash}' has the same name as a stock site; rename it (to change the stock one, use an override).");
+                var mine = localMap[name];
+                localMap.Remove(name);
+                var stockName = Stock.Keys.First(k => k.Equals(name, StringComparison.OrdinalIgnoreCase));
+                if (overrideMap.ContainsKey(name))
+                {
+                    clashes.Add((stockName, null));
+                    _clashWarnings.Add($"Your site '{name}' is now a stock site, and you already have an override for it, so your site is dropped and the override is used.");
+                    continue;
+                }
+                var made = OverrideFrom(mine);
+                overrideMap[stockName] = made;
+                clashes.Add((stockName, made));
+                _clashWarnings.Add($"Your site '{name}' is now a stock site (version {SiteVersion.Format(Stock[stockName].Version)}); your settings became a Custom override of it. Try switching {stockName} to Default.");
             }
+            Overrides = overrideMap;
+            Local = localMap;
+            Clashes = clashes;
         }
 
+        /// <summary>My whole site as a Custom override (every field set), dated with the site's own Version.</summary>
+        private static SiteOverride OverrideFrom(SiteProfile mine) => new()
+        {
+            Mode = OverrideMode.Custom,
+            BasedOnVersion = mine.Version,
+            TitleXPath = mine.TitleXPath,
+            BodyXPath = mine.BodyXPath,
+            NextButtonXPath = mine.NextButtonXPath,
+            ExcludedSelectors = mine.ExcludedSelectors,
+            LockedSelector = mine.LockedSelector,
+            NotReadySelector = mine.NotReadySelector,
+            CSS = mine.CSS,
+            Notes = mine.Notes.Append($"Was your own site until it shipped as a stock site.").ToList(),
+        };
+
         public static string StockPath => Path.Combine(AppContext.BaseDirectory, "config", StockFileName);
+        /// <summary>The pre-database overrides file in the data folder; only read by the one-time import.</summary>
         public static string OverridesPath => Path.Combine(NovelStore.RootDirectory, OverridesFileName);
+        /// <summary>The pre-database file of my own sites in the data folder; only read by the one-time import.</summary>
         public static string LocalPath => Path.Combine(NovelStore.RootDirectory, LocalFileName);
 
-        /// <summary>Stock profiles from config/sites.json next to the program, plus overrides and my own sites from the data folder if those files exist.</summary>
-        public static SiteProfileSet Load() => LoadFrom(StockPath, OverridesPath, LocalPath);
+        /// <summary>Stock profiles from config/sites.json next to the program, plus my overrides and own sites from the database.</summary>
+        public static SiteProfileSet Load(AppDatabase db) => LoadFrom(StockPath, db);
+
+        /// <summary>
+        /// Stock profiles from `stockPath` plus my overrides and own sites from the database. A site of mine that now
+        /// clashes with a stock name is moved to the overrides table for good (see the class summary).
+        /// </summary>
+        public static SiteProfileSet LoadFrom(string stockPath, AppDatabase db)
+        {
+            var stock = ReadStock(stockPath);
+            var overrides = db.All(AppDatabase.SiteOverrides).ToDictionary(
+                r => r.Key, r => ConfigJson.Parse<SiteOverride>(r.Json, $"override '{r.Key}' in {db.Path}"), StringComparer.OrdinalIgnoreCase);
+            var local = db.All(AppDatabase.Sites).ToDictionary(
+                r => r.Key, r => ConfigJson.Parse<SiteProfile>(r.Json, $"site '{r.Key}' in {db.Path}"), StringComparer.OrdinalIgnoreCase);
+            CheckVersions(overrides, local, db.Path);
+
+            var set = new SiteProfileSet(stock, overrides, local);
+            if (set.Clashes.Count > 0)
+            {
+                db.InTransaction((connection, transaction) =>
+                {
+                    foreach (var (site, made) in set.Clashes)
+                    {
+                        if (made != null) { AppDatabase.Put(connection, transaction, AppDatabase.SiteOverrides, site, ConfigJson.Write(made)); }
+                        AppDatabase.Delete(connection, transaction, AppDatabase.Sites, site);
+                    }
+                });
+            }
+            return set;
+        }
 
         /// <summary>Stock profiles from `stockPath`, plus overrides from `overridesPath` and my own sites from `localPath` if given and they exist.</summary>
         public static SiteProfileSet LoadFrom(string stockPath, string? overridesPath, string? localPath = null)
         {
-            var stock = ConfigJson.Read<Dictionary<string, SiteProfile>>(stockPath)
-                ?? throw new InvalidOperationException($"{stockPath} is empty.");
-            foreach (var (site, profile) in stock)
-            {
-                if (!SiteVersion.IsValid(profile.Version))
-                {
-                    throw new InvalidOperationException($"{stockPath}: '{site}' has Version {profile.Version}; it must be the date it last changed, as yyyyMMdd (e.g. 20261206).");
-                }
-            }
+            var stock = ReadStock(stockPath);
             var overrides = overridesPath != null && File.Exists(overridesPath)
                 ? ConfigJson.Read<Dictionary<string, SiteOverride>>(overridesPath) ?? new()
                 : new Dictionary<string, SiteOverride>();
@@ -121,6 +182,38 @@ namespace WebScrape
                 }
             }
             return new SiteProfileSet(stock, overrides, local);
+        }
+
+        private static Dictionary<string, SiteProfile> ReadStock(string stockPath)
+        {
+            var stock = ConfigJson.Read<Dictionary<string, SiteProfile>>(stockPath)
+                ?? throw new InvalidOperationException($"{stockPath} is empty.");
+            foreach (var (site, profile) in stock)
+            {
+                if (!SiteVersion.IsValid(profile.Version))
+                {
+                    throw new InvalidOperationException($"{stockPath}: '{site}' has Version {profile.Version}; it must be the date it last changed, as yyyyMMdd (e.g. 20261206).");
+                }
+            }
+            return stock;
+        }
+
+        private static void CheckVersions(Dictionary<string, SiteOverride> overrides, Dictionary<string, SiteProfile> local, string source)
+        {
+            foreach (var (site, o) in overrides)
+            {
+                if (!SiteVersion.IsValid(o.BasedOnVersion))
+                {
+                    throw new InvalidOperationException($"{source}: override '{site}' has BasedOnVersion {o.BasedOnVersion}; it must be a yyyyMMdd date.");
+                }
+            }
+            foreach (var (site, profile) in local)
+            {
+                if (!SiteVersion.IsValid(profile.Version))
+                {
+                    throw new InvalidOperationException($"{source}: site '{site}' has Version {profile.Version}; it must be a yyyyMMdd date.");
+                }
+            }
         }
 
         public bool HasSite(string site) => Stock.ContainsKey(site) || Local.ContainsKey(site);
@@ -163,6 +256,7 @@ namespace WebScrape
         /// </summary>
         public IEnumerable<string> Warnings()
         {
+            foreach (var warning in _clashWarnings) { yield return warning; }
             foreach (var (site, o) in Overrides)
             {
                 if (Local.ContainsKey(site))
@@ -203,6 +297,27 @@ namespace WebScrape
             Converters = { new Newtonsoft.Json.Converters.StringEnumConverter() },
         };
 
+        /// <summary>Parse one entry (e.g. a database row) with the same strict settings; `source` names it in errors.</summary>
+        public static T Parse<T>(string json, string source)
+        {
+            try
+            {
+                return JsonConvert.DeserializeObject<T>(json, Settings) ?? throw new InvalidOperationException($"{source} is empty.");
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException($"Couldn't read {source}: {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>An entry as stored: indented, enums as names, null fields left out.</summary>
+        public static string Write(object value) => JsonConvert.SerializeObject(value, new JsonSerializerSettings
+        {
+            Formatting = Formatting.Indented,
+            NullValueHandling = NullValueHandling.Ignore,
+            Converters = { new Newtonsoft.Json.Converters.StringEnumConverter() },
+        });
+
         public static T? Read<T>(string path)
         {
             try
@@ -212,27 +327,6 @@ namespace WebScrape
             catch (JsonException ex)
             {
                 throw new InvalidOperationException($"Couldn't read {path}: {ex.Message}", ex);
-            }
-        }
-
-        private static readonly object WriteLock = new();
-
-        /// <summary>
-        /// Replace a config file written by the app (temp file + move, so it's never half-written), keeping the previous
-        /// version as &lt;file&gt;.bak. `update` gets the current text (null if the file doesn't exist) and returns the new
-        /// text; it runs under a lock, so two saves can't lose each other's changes.
-        /// </summary>
-        public static void Update(string path, Func<string?, string> update)
-        {
-            lock (WriteLock)
-            {
-                var current = File.Exists(path) ? File.ReadAllText(path) : null;
-                var text = update(current);
-                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-                var temp = path + ".tmp";
-                File.WriteAllText(temp, text);
-                if (current != null) { File.Copy(path, path + ".bak", overwrite: true); }
-                File.Move(temp, path, overwrite: true);
             }
         }
     }

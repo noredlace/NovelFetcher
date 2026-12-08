@@ -73,6 +73,8 @@ was asked for and waits.
 
 ## Storage: JSON now, SQLite later (2026-12-07)
 
+Superseded by [0010](0010-sqlite-for-local-data.md) (2026-12-07): the UI edits everything now, so local data moves to SQLite.
+
 Staying on JSON files for now: they're easy to read and hand-edit while there's no UI. The move to SQLite comes
 once the UI can edit novels and site overrides (Default/Custom), because then nothing needs hand-editing anymore.
 At that point the local novel list, site overrides and run history (via `IRunHistory`) are the candidates. The stock

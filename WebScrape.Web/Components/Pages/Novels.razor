@@ -50,7 +50,7 @@
                     <div class="small text-body-secondary">
                         @row.Novel
                         @if (row.Enabled) { <span class="badge text-bg-light border ms-1">enabled</span> }
-                        @if (row.Upload) { <span class="badge text-bg-light border ms-1">uploads</span> }
+                        @if (row.Upload && calibreOn) { <span class="badge text-bg-light border ms-1">uploads</span> }
                         @if (row.PendingUploads > 0) { <span class="badge text-bg-warning ms-1">@row.PendingUploads to upload</span> }
                     </div>
                 </td>
@@ -67,9 +67,9 @@
                     }
                     else if (novel != null)
                     {
-                        <button class="btn btn-sm btn-primary" title="@(novel.UploadToCalibre ? "Catch up, then upload changed volumes to Calibre" : "Catch up (no Calibre upload)")"
+                        <button class="btn btn-sm btn-primary" title="@(novel.UploadToCalibre && calibreOn ? "Catch up, then upload changed volumes to Calibre" : "Catch up (no Calibre upload)")"
                                 @onclick="() => Run(novel)">
-                            Run@(novel.UploadToCalibre ? " + upload" : "")
+                            Run@(novel.UploadToCalibre && calibreOn ? " + upload" : "")
                         </button>
                     }
                 </td>
@@ -88,6 +88,7 @@
     private List<NovelStatus> rows = new();
     private Dictionary<string, RunResult> lastResults = new();
     private bool showAll;
+    private bool calibreOn;
     private string? message;
 
     /// <summary>Enabled novels, novels with progress and anything running; all with "Show all".</summary>
@@ -96,6 +97,7 @@
     protected override void Reload()
     {
         snapshot = Library.Load();
+        calibreOn = Runs.UploadsEnabled;
         rows = snapshot.Sites == null ? new() : NovelStatus.For(snapshot.Novels, snapshot.Sites);
         lastResults = rows
             .Select(r => (r.Novel, Result: Runs.History.LastResult(r.Novel)))

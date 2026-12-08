@@ -2,10 +2,7 @@ using Newtonsoft.Json;
 
 namespace WebScrape
 {
-    /// <summary>
-    /// Where job results and logs are kept (ADR 0009). Files for now (FileRunHistory); SQLite is the expected later
-    /// backend once the UI edits the config, and only this interface's implementation would change.
-    /// </summary>
+    /// <summary>Where job results and logs are kept (ADR 0009; results in the database since ADR 0010).</summary>
     public interface IRunHistory
     {
         /// <summary>Start a new log for a job and return its name. Also prunes old logs.</summary>
@@ -21,15 +18,21 @@ namespace WebScrape
 
     /// <summary>
     /// Logs in novels/&lt;id&gt;/logs/&lt;yyyyMMdd-HHmmss&gt;-&lt;kind&gt;.log (the newest KeepLogs per novel are
-    /// kept) and the last result in novels/&lt;id&gt;/last-run.json. Reading creates no folders.
+    /// kept), and each novel's last result in the database's run_results table (ADR 0010; before that
+    /// novels/&lt;id&gt;/last-run.json, which the one-time import reads). Reading creates no folders.
     /// </summary>
-    public sealed class FileRunHistory : IRunHistory
+    public sealed class RunHistory : IRunHistory
     {
         public const int KeepLogs = 20;
         public const string LastRunFileName = "last-run.json";
         private readonly string _root;
+        private readonly AppDatabase _db;
 
-        public FileRunHistory(string novelsRoot) => _root = novelsRoot;
+        public RunHistory(string novelsRoot, AppDatabase db)
+        {
+            _root = novelsRoot;
+            _db = db;
+        }
 
         private string LogDirectory(string novel) => Path.Combine(_root, novel, "logs");
 
@@ -52,20 +55,19 @@ namespace WebScrape
         public void AppendLog(string novel, string logName, LogLine line) =>
             File.AppendAllText(LogPath(novel, logName), $"{line.Time.LocalDateTime:HH:mm:ss} {line}{Environment.NewLine}");
 
-        public void SaveResult(RunResult result)
+        public void SaveResult(RunResult result) =>
+            _db.Put(AppDatabase.RunResults, result.Novel, JsonConvert.SerializeObject(result, Formatting.Indented));
+
+        public RunResult? LastResult(string novel)
         {
-            var dir = Path.Combine(_root, result.Novel);
-            Directory.CreateDirectory(dir);
-            var path = Path.Combine(dir, LastRunFileName);
-            var temp = path + ".tmp";
-            File.WriteAllText(temp, JsonConvert.SerializeObject(result, Formatting.Indented));
-            File.Move(temp, path, overwrite: true);
+            var json = novel.Length == 0 ? null : _db.Get(AppDatabase.RunResults, novel);
+            if (json == null) { return null; }
+            try { return JsonConvert.DeserializeObject<RunResult>(json); }
+            catch (JsonException) { return null; }
         }
 
-        public RunResult? LastResult(string novel) => ReadLastResult(_root, novel);
-
-        /// <summary>Read-only, for `list` (no history object needed).</summary>
-        public static RunResult? ReadLastResult(string novelsRoot, string novel)
+        /// <summary>A novel's old last-run.json (one-time import), or null if there's none or it can't be read.</summary>
+        public static RunResult? ReadLastRunFile(string novelsRoot, string novel)
         {
             var path = Path.Combine(novelsRoot, novel, LastRunFileName);
             if (!File.Exists(path)) { return null; }

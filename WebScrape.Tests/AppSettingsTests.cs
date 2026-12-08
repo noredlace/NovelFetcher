@@ -2,35 +2,40 @@ using WebScrape;
 
 namespace WebScrape.Tests;
 
-/// <summary>The Settings page's settings (novels/settings.json): the daily schedule.</summary>
+/// <summary>The Settings page's settings (one row in the database): the daily schedule.</summary>
 public class AppSettingsTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "webscrape-tests-" + Guid.NewGuid().ToString("N"));
-    private string PathIn => Path.Combine(_dir, "data", AppSettings.FileName);
+    private readonly AppDatabase _db;
 
-    public AppSettingsTests() => Directory.CreateDirectory(_dir);
+    public AppSettingsTests()
+    {
+        Directory.CreateDirectory(_dir);
+        _db = TestConfig.NewDatabase(_dir);
+    }
+
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
     [Fact]
-    public void NoFile_MeansScheduleOff_At3am()
+    public void NothingSaved_MeansScheduleOff_At3am()
     {
-        var settings = AppSettings.Load(PathIn);
+        var settings = AppSettings.Load(_db);
         Assert.False(settings.ScheduleEnabled);
         Assert.Equal(new TimeOnly(3, 0), settings.RunTime);
-        Assert.False(File.Exists(PathIn)); // loading creates nothing
+        Assert.Equal(0, _db.Count(AppDatabase.Settings)); // loading saves nothing
     }
 
     [Fact]
-    public void Saving_RoundTrips_AndKeepsABackup()
+    public void Saving_RoundTrips()
     {
-        new AppSettings { ScheduleEnabled = true, DailyRunTime = "04:30" }.Save(PathIn);
-        new AppSettings { ScheduleEnabled = true, DailyRunTime = "05:15" }.Save(PathIn);
+        new AppSettings { ScheduleEnabled = true, DailyRunTime = "04:30" }.Save(_db);
+        new AppSettings { ScheduleEnabled = true, DailyRunTime = "05:15" }.Save(_db);
 
-        var loaded = AppSettings.Load(PathIn);
+        var loaded = AppSettings.Load(_db);
         Assert.True(loaded.ScheduleEnabled);
         Assert.Equal(new TimeOnly(5, 15), loaded.RunTime);
-        Assert.True(File.Exists(PathIn + ".bak"));
-        Assert.DoesNotContain("RunTime\"", File.ReadAllText(PathIn).Replace("DailyRunTime", "")); // computed property not written
+        Assert.Equal(1, _db.Count(AppDatabase.Settings));
+        Assert.DoesNotContain("RunTime\"", _db.Get(AppDatabase.Settings, AppSettings.Key)!.Replace("DailyRunTime", "")); // computed property not stored
     }
 
     [Theory]
@@ -42,24 +47,24 @@ public class AppSettingsTests : IDisposable
     {
         var settings = new AppSettings { DailyRunTime = time };
         Assert.Single(settings.Validate());
-        Assert.Throws<InvalidOperationException>(() => settings.Save(PathIn));
-        Assert.False(File.Exists(PathIn));
+        Assert.Throws<InvalidOperationException>(() => settings.Save(_db));
+        Assert.Equal(0, _db.Count(AppDatabase.Settings));
     }
 
     [Fact]
-    public void ABadTimeInTheFile_IsALoadError()
+    public void AnOldSettingsFile_IsReadForTheImport_WithTheSameChecks()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(PathIn)!);
-        File.WriteAllText(PathIn, """{ "ScheduleEnabled": true, "DailyRunTime": "3am" }""");
-        Assert.Contains("isn't a time", Assert.Throws<InvalidOperationException>(() => AppSettings.Load(PathIn)).Message);
-    }
+        var path = Path.Combine(_dir, AppSettings.FileName);
+        Assert.Null(AppSettings.ReadFile(path));
 
-    [Fact]
-    public void ATypoInTheFile_IsALoadError()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(PathIn)!);
-        File.WriteAllText(PathIn, """{ "ScheduleEnable": true }""");
-        Assert.Throws<InvalidOperationException>(() => AppSettings.Load(PathIn));
+        File.WriteAllText(path, """{ "ScheduleEnabled": true, "DailyRunTime": "04:00" }""");
+        Assert.Equal(new TimeOnly(4, 0), AppSettings.ReadFile(path)!.RunTime);
+
+        File.WriteAllText(path, """{ "ScheduleEnabled": true, "DailyRunTime": "3am" }""");
+        Assert.Contains("isn't a time", Assert.Throws<InvalidOperationException>(() => AppSettings.ReadFile(path)).Message);
+
+        File.WriteAllText(path, """{ "ScheduleEnable": true }""");
+        Assert.Throws<InvalidOperationException>(() => AppSettings.ReadFile(path)); // typo in a field name
     }
 
     [Fact]

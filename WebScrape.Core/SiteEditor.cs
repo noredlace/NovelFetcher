@@ -5,8 +5,8 @@ using Newtonsoft.Json;
 namespace WebScrape
 {
     /// <summary>
-    /// The web UI's site pages: add and edit my own sites (novels/sites.json) and my overrides of stock sites
-    /// (novels/site-overrides.json). Both files are in the data folder; config/sites.json in the repo is never written.
+    /// The web UI's site pages: add and edit my own sites and my overrides of stock sites, in the database (ADR 0010).
+    /// config/sites.json (the stock profiles, shipped with the app) is never written.
     /// </summary>
     public sealed class SiteEditor
     {
@@ -14,22 +14,17 @@ namespace WebScrape
         private static readonly Regex NamePattern = new("^[A-Za-z0-9][A-Za-z0-9_-]*$");
 
         private readonly string _stockPath;
-        private readonly string _overridesPath;
-        private readonly string _localPath;
+        private readonly AppDatabase _db;
 
-        public SiteEditor(string stockPath, string overridesPath, string localPath)
+        public SiteEditor(string stockPath, AppDatabase db)
         {
             _stockPath = stockPath;
-            _overridesPath = overridesPath;
-            _localPath = localPath;
+            _db = db;
         }
 
-        public static SiteEditor ForApp() => new(SiteProfileSet.StockPath, SiteProfileSet.OverridesPath, SiteProfileSet.LocalPath);
+        public static SiteEditor ForApp(AppDatabase db) => new(SiteProfileSet.StockPath, db);
 
-        public string LocalPath => _localPath;
-        public string OverridesPath => _overridesPath;
-
-        public SiteProfileSet Load() => SiteProfileSet.LoadFrom(_stockPath, _overridesPath, _localPath);
+        public SiteProfileSet Load() => SiteProfileSet.LoadFrom(_stockPath, _db);
 
         /// <summary>What's wrong with one of my own sites, as messages for the form; empty when it can be saved.</summary>
         public IReadOnlyList<string> ValidateSite(string name, SiteProfile profile, bool isNew)
@@ -50,7 +45,7 @@ namespace WebScrape
         }
 
         /// <summary>
-        /// Save one of my own sites to novels/sites.json, with Version set to `today` (the date it last changed). Throws
+        /// Save one of my own sites, with Version set to `today` (the date it last changed). Throws
         /// InvalidOperationException listing the problems when it isn't valid.
         /// </summary>
         public void SaveSite(string name, SiteProfile profile, bool isNew, DateTime today)
@@ -59,13 +54,7 @@ namespace WebScrape
             if (problems.Count > 0) { throw new InvalidOperationException(string.Join(" ", problems)); }
 
             profile.Version = int.Parse(today.ToString("yyyyMMdd"));
-            ConfigJson.Update(_localPath, current =>
-            {
-                var sites = Read<SiteProfile>(current, _localPath);
-                var key = sites.Keys.FirstOrDefault(k => k.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? name;
-                sites[key] = profile;
-                return Write(sites);
-            });
+            _db.Put(AppDatabase.Sites, name, ConfigJson.Write(profile));
         }
 
         /// <summary>What's wrong with an override of a stock site; empty when it can be saved.</summary>
@@ -79,22 +68,18 @@ namespace WebScrape
         }
 
         /// <summary>
-        /// Save my override of a stock site to novels/site-overrides.json, with BasedOnVersion set to the stock profile's
-        /// current Version (saving says "I checked it against this one"). Null fields follow the stock profile.
+        /// Save my override of a stock site, with BasedOnVersion set to the stock profile's current Version (saving says
+        /// "I checked it against this one"). Null fields follow the stock profile.
         /// </summary>
         public void SaveOverride(string site, SiteOverride o)
         {
             var problems = ValidateOverride(site, o);
             if (problems.Count > 0) { throw new InvalidOperationException(string.Join(" ", problems)); }
 
-            o.BasedOnVersion = Load().Stock[site].Version;
-            ConfigJson.Update(_overridesPath, current =>
-            {
-                var overrides = Read<SiteOverride>(current, _overridesPath);
-                var key = overrides.Keys.FirstOrDefault(k => k.Equals(site, StringComparison.OrdinalIgnoreCase)) ?? site;
-                overrides[key] = o;
-                return Write(overrides);
-            });
+            var sites = Load();
+            var stockName = sites.Stock.Keys.First(k => k.Equals(site, StringComparison.OrdinalIgnoreCase));
+            o.BasedOnVersion = sites.Stock[stockName].Version;
+            _db.Put(AppDatabase.SiteOverrides, stockName, ConfigJson.Write(o));
         }
 
         /// <summary>XPath 1.0 syntax check (what browsers run); null/empty ones are skipped.</summary>
@@ -106,32 +91,6 @@ namespace WebScrape
                 try { XPathExpression.Compile(xpath); }
                 catch (XPathException ex) { problems.Add($"'{xpath}' isn't a valid XPath: {ex.Message}"); }
             }
-        }
-
-        private static Dictionary<string, T> Read<T>(string? json, string path)
-        {
-            if (json == null) { return new Dictionary<string, T>(StringComparer.OrdinalIgnoreCase); }
-            try
-            {
-                var read = JsonConvert.DeserializeObject<Dictionary<string, T>>(json, ConfigJson.Settings);
-                return new Dictionary<string, T>(read ?? new Dictionary<string, T>(), StringComparer.OrdinalIgnoreCase);
-            }
-            catch (JsonException ex)
-            {
-                throw new InvalidOperationException($"Couldn't read {path}: {ex.Message}", ex);
-            }
-        }
-
-        /// <summary>Indented, enums as names, null fields left out (an override's null = "follow the stock profile").</summary>
-        private static string Write<T>(Dictionary<string, T> entries)
-        {
-            var settings = new JsonSerializerSettings
-            {
-                Formatting = Formatting.Indented,
-                NullValueHandling = NullValueHandling.Ignore,
-                Converters = { new Newtonsoft.Json.Converters.StringEnumConverter() },
-            };
-            return JsonConvert.SerializeObject(entries, settings) + Environment.NewLine;
         }
     }
 }

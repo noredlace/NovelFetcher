@@ -273,7 +273,7 @@ public class CalibreSettingsTests
     [Fact]
     public void NoConfigFile_UsesDefaults_AndSaysWhatsMissing()
     {
-        var s = CalibreSettings.Resolve(Env(), null);
+        var s = CalibreSettings.Resolve(Env(), (CalibreSettings?)null);
         Assert.Equal("books", s.Library);
         Assert.Contains("No Calibre server set", s.Problem());
     }

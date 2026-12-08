@@ -18,4 +18,12 @@ public static class TestConfig
 
     /// <summary>Stock novels exactly as written (no site profiles applied).</summary>
     public static List<Novel> StockNovelsRaw() => NovelCatalog.LoadRaw(StockNovelsPath, localPath: null);
+
+    /// <summary>A new, empty app database in `dir` (tables created, nothing imported).</summary>
+    public static AppDatabase NewDatabase(string dir)
+    {
+        var db = new AppDatabase(Path.Combine(dir, AppDatabase.FileName));
+        db.EnsureCreated();
+        return db;
+    }
 }
