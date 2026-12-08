@@ -53,29 +53,43 @@ namespace WebScrape
         public List<string> Notes { get; set; } = new();
     }
 
-    /// <summary>Stock profiles plus my overrides, resolved per site.</summary>
+    /// <summary>
+    /// Stock profiles plus my overrides, resolved per site, plus my own sites: profiles made in the web UI for sites the
+    /// stock list doesn't have, kept in the data folder (novels/sites.json, same format as config/sites.json). My own
+    /// sites are edited directly, so overrides only apply to stock sites, and a name can't be both.
+    /// </summary>
     public class SiteProfileSet
     {
         public const string StockFileName = "sites.json";
         public const string OverridesFileName = "site-overrides.json";
+        /// <summary>My own sites in the data folder; the same file name as the stock list, like novels.json.</summary>
+        public const string LocalFileName = "sites.json";
 
         public IReadOnlyDictionary<string, SiteProfile> Stock { get; }
         public IReadOnlyDictionary<string, SiteOverride> Overrides { get; }
+        public IReadOnlyDictionary<string, SiteProfile> Local { get; }
 
-        public SiteProfileSet(IDictionary<string, SiteProfile> stock, IDictionary<string, SiteOverride>? overrides = null)
+        public SiteProfileSet(IDictionary<string, SiteProfile> stock, IDictionary<string, SiteOverride>? overrides = null, IDictionary<string, SiteProfile>? local = null)
         {
             Stock = new Dictionary<string, SiteProfile>(stock, StringComparer.OrdinalIgnoreCase);
             Overrides = new Dictionary<string, SiteOverride>(overrides ?? new Dictionary<string, SiteOverride>(), StringComparer.OrdinalIgnoreCase);
+            Local = new Dictionary<string, SiteProfile>(local ?? new Dictionary<string, SiteProfile>(), StringComparer.OrdinalIgnoreCase);
+            var clash = Local.Keys.FirstOrDefault(Stock.ContainsKey);
+            if (clash != null)
+            {
+                throw new InvalidOperationException($"Your site '{clash}' has the same name as a stock site; rename it (to change the stock one, use an override).");
+            }
         }
 
         public static string StockPath => Path.Combine(AppContext.BaseDirectory, "config", StockFileName);
         public static string OverridesPath => Path.Combine(NovelStore.RootDirectory, OverridesFileName);
+        public static string LocalPath => Path.Combine(NovelStore.RootDirectory, LocalFileName);
 
-        /// <summary>Stock profiles from config/sites.json next to the program, plus overrides from the data folder if that file exists.</summary>
-        public static SiteProfileSet Load() => LoadFrom(StockPath, OverridesPath);
+        /// <summary>Stock profiles from config/sites.json next to the program, plus overrides and my own sites from the data folder if those files exist.</summary>
+        public static SiteProfileSet Load() => LoadFrom(StockPath, OverridesPath, LocalPath);
 
-        /// <summary>Stock profiles from `stockPath`, plus overrides from `overridesPath` if given and it exists.</summary>
-        public static SiteProfileSet LoadFrom(string stockPath, string? overridesPath)
+        /// <summary>Stock profiles from `stockPath`, plus overrides from `overridesPath` and my own sites from `localPath` if given and they exist.</summary>
+        public static SiteProfileSet LoadFrom(string stockPath, string? overridesPath, string? localPath = null)
         {
             var stock = ConfigJson.Read<Dictionary<string, SiteProfile>>(stockPath)
                 ?? throw new InvalidOperationException($"{stockPath} is empty.");
@@ -96,17 +110,36 @@ namespace WebScrape
                     throw new InvalidOperationException($"{overridesPath}: '{site}' has BasedOnVersion {o.BasedOnVersion}; it must be the stock profile's Version (yyyyMMdd) when you made the override.");
                 }
             }
-            return new SiteProfileSet(stock, overrides);
+            var local = localPath != null && File.Exists(localPath)
+                ? ConfigJson.Read<Dictionary<string, SiteProfile>>(localPath) ?? new()
+                : new Dictionary<string, SiteProfile>();
+            foreach (var (site, profile) in local)
+            {
+                if (!SiteVersion.IsValid(profile.Version))
+                {
+                    throw new InvalidOperationException($"{localPath}: '{site}' has Version {profile.Version}; it must be the date it last changed, as yyyyMMdd (e.g. 20261206).");
+                }
+            }
+            return new SiteProfileSet(stock, overrides, local);
         }
 
-        public bool HasSite(string site) => Stock.ContainsKey(site);
+        public bool HasSite(string site) => Stock.ContainsKey(site) || Local.ContainsKey(site);
+
+        /// <summary>A site I made myself (novels/sites.json), not a stock one.</summary>
+        public bool IsLocal(string site) => Local.ContainsKey(site);
+
+        /// <summary>Every site a novel can use: stock ones, then my own, each alphabetical.</summary>
+        public IReadOnlyList<string> Names =>
+            Stock.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase)
+                .Concat(Local.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase)).ToList();
 
         /// <summary>The profile a novel on this site gets: stock, with the override's fields on top when it's set to Custom.</summary>
         public SiteProfile Effective(string site)
         {
+            if (Local.TryGetValue(site, out var mine)) { return mine; }
             if (!Stock.TryGetValue(site, out var stock))
             {
-                throw new InvalidOperationException($"No site profile named '{site}' in {StockFileName}. Known: {string.Join(", ", Stock.Keys)}.");
+                throw new InvalidOperationException($"No site profile named '{site}'. Known: {string.Join(", ", Names)}.");
             }
             if (!Overrides.TryGetValue(site, out var o) || o.Mode != OverrideMode.Custom) { return stock; }
 
@@ -132,7 +165,11 @@ namespace WebScrape
         {
             foreach (var (site, o) in Overrides)
             {
-                if (!Stock.TryGetValue(site, out var stock))
+                if (Local.ContainsKey(site))
+                {
+                    yield return $"{OverridesFileName} has an override for '{site}', which is your own site; it's ignored (edit the site itself).";
+                }
+                else if (!Stock.TryGetValue(site, out var stock))
                 {
                     yield return $"{OverridesFileName} has an override for '{site}', which isn't a known site; it's ignored.";
                 }
@@ -175,6 +212,27 @@ namespace WebScrape
             catch (JsonException ex)
             {
                 throw new InvalidOperationException($"Couldn't read {path}: {ex.Message}", ex);
+            }
+        }
+
+        private static readonly object WriteLock = new();
+
+        /// <summary>
+        /// Replace a config file written by the app (temp file + move, so it's never half-written), keeping the previous
+        /// version as &lt;file&gt;.bak. `update` gets the current text (null if the file doesn't exist) and returns the new
+        /// text; it runs under a lock, so two saves can't lose each other's changes.
+        /// </summary>
+        public static void Update(string path, Func<string?, string> update)
+        {
+            lock (WriteLock)
+            {
+                var current = File.Exists(path) ? File.ReadAllText(path) : null;
+                var text = update(current);
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+                var temp = path + ".tmp";
+                File.WriteAllText(temp, text);
+                if (current != null) { File.Copy(path, path + ".bak", overwrite: true); }
+                File.Move(temp, path, overwrite: true);
             }
         }
     }

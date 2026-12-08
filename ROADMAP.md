@@ -67,7 +67,11 @@ access via VPN). Plain Bootstrap.
   default); Novels list with status and Run/Stop; a page per novel with run options, Rebuild, Upload pending, live
   log and past logs.
 - ~~3c: add/edit novel~~ done 2026-12-07: a form for every novel setting, saved to the local `novels/novels.json`
-  (a stock novel gets a local copy). Next: site overrides, settings.
+  (a stock novel gets a local copy).
+- ~~3d: sites~~ done 2026-12-07: Sites page (stock and your own sites, overrides, novels using each); add/edit your
+  own sites (`novels/sites.json`, made in the UI); Default/Custom override of a stock site with the stock values shown
+  beside yours. Test a chapter page with the form's settings (title, number, kept text, start/end, Next; saves
+  nothing). Next: settings.
 
 - Novel list with status (idle / running / stopped with the reason, e.g. login wall or layout change), last run,
   next scheduled run; Run, Rebuild EPUBs and Upload pending buttons. Failed runs show here, no notifications.

@@ -429,6 +429,119 @@ namespace WebScrape
             return newChapterNumbers;
         }
 
+        /// <summary>For a test that found nothing: which of the XPaths match, and whether the loading placeholder is showing.</summary>
+        private const string DiagnoseScript = @"
+            var find = function (xpath) {
+                try { return document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue; }
+                catch (e) { return null; }
+            };
+            var body = find(arguments[1]);
+            return {
+                title: !!find(arguments[0]),
+                body: !!body,
+                bodyText: body ? (body.textContent || '').trim().length : 0,
+                notReady: !!(body && arguments[2] && body.querySelector(arguments[2]))
+            };
+        ";
+
+        /// <summary>
+        /// Open one chapter page and read it exactly like a run would (wait for the chapter, title and chapter number,
+        /// locked check, cleanup, Next button), without saving anything or clicking Next. The web UI's "Test a chapter
+        /// page" on the site page uses it to check a profile before novels rely on it.
+        /// </summary>
+        public PageTestResult TestPage(string url, string driverExecutablePath)
+        {
+            using var driver = UndetectedChromeDriver.Create(driverExecutablePath: driverExecutablePath);
+            driver.Manage().Timeouts().ImplicitWait = TimeSpan.Zero; // the waits below poll; a missing Next shouldn't hang 30s
+            var js = (IJavaScriptExecutor)driver;
+            driver.Navigate().GoToUrl(url);
+
+            var wait = WaitForChapter(js, previous: null);
+            if (wait.Snapshot == null)
+            {
+                var found = js.ExecuteScript(DiagnoseScript, TitleXPath, BodyXPath, NotReadySelector) as IDictionary<string, object>;
+                bool Flag(string key) => found != null && found[key] is true;
+                var problems = new List<string>();
+                if (!Flag("title")) { problems.Add("Title XPath matches nothing on the page."); }
+                if (!Flag("body")) { problems.Add("Body XPath matches nothing on the page."); }
+                else if (found != null && Convert.ToInt32(found["bodyText"]) == 0) { problems.Add("Body XPath matches an element with no text."); }
+                if (Flag("notReady")) { problems.Add("The not-ready selector still matches after 30s (the page never finished loading, or the selector also matches loaded chapters)."); }
+                if (problems.Count == 0) { problems.Add("The chapter didn't settle within 30s."); }
+                return new PageTestResult { Url = url, FinalUrl = driver.Url, PageTitle = driver.Title, Problems = problems };
+            }
+
+            var result = new PageTestResult
+            {
+                Url = url,
+                FinalUrl = driver.Url,
+                PageTitle = driver.Title,
+                ChapterTitle = wait.Snapshot.Title,
+                ChapterNumber = NovelStore.ParseChapterNumber(wait.Snapshot.Title),
+                Locked = IsLocked(js),
+            };
+
+            var problemsFound = new List<string>();
+            try
+            {
+                var body = driver.FindElement(By.XPath(BodyXPath));
+                var selector = ExcludedSelectors.Length > 0 ? string.Join(", ", ExcludedSelectors) : ":not(*)";
+                var cleaned = js.ExecuteScript(CleanBodyScript, body, selector) as IDictionary<string, object>
+                    ?? throw new InvalidOperationException("The cleanup script returned nothing.");
+                var html = CleanChapterHtml(cleaned["html"] as string ?? "");
+                result = result with
+                {
+                    HiddenRemoved = Convert.ToInt32(cleaned["hiddenRemoved"]),
+                    HiddenTextLength = Convert.ToInt32(cleaned["hiddenTextLength"]),
+                    KeptTextLength = Convert.ToInt32(cleaned["keptTextLength"]),
+                    Preview = TextPreview(html, 3, 600),
+                    Ending = TextEnding(html, 300),
+                };
+            }
+            catch (Exception ex) when (ex is WebDriverException or InvalidOperationException)
+            {
+                problemsFound.Add($"Couldn't clean the chapter text: {ex.Message}");
+            }
+
+            try
+            {
+                var next = driver.FindElement(By.XPath(NextButtonXPath));
+                result = result with
+                {
+                    NextFound = true,
+                    NextText = NormalizeTitle(next.Text),
+                    NextHref = next.GetAttribute("href") ?? "",
+                };
+            }
+            catch (NoSuchElementException) { }
+            catch (WebDriverException ex) { problemsFound.Add($"Next button XPath failed: {ex.Message}"); }
+
+            if (result.ChapterNumber == null) { problemsFound.Add($"No chapter number in the title '{result.ChapterTitle}'; runs would number chapters by counting instead."); }
+            if (result.Locked) { problemsFound.Add("The locked selector matches: a run would stop here without saving this chapter."); }
+            if (problemsFound.Count == 0 && IsTooShort(result.KeptTextLength)) { problemsFound.Add($"Only {result.KeptTextLength} chars of text kept (minimum {MinChapterTextLength}): a run would stop here. Check the body XPath and excluded selectors."); }
+            if (!result.NextFound) { problemsFound.Add("No Next button found. Fine on the newest chapter; otherwise check the Next button XPath."); }
+            return result with { Problems = problemsFound };
+        }
+
+        /// <summary>The first `paragraphs` paragraphs of cleaned chapter HTML as plain text (at most `maxChars`), for previews.</summary>
+        public static string TextPreview(string html, int paragraphs, int maxChars)
+        {
+            var text = string.Join("\n\n", Paragraphs(html).Take(paragraphs));
+            return text.Length <= maxChars ? text : text[..maxChars].TrimEnd() + "…";
+        }
+
+        /// <summary>The end of the cleaned chapter as plain text (last `maxChars`), to spot junk left after the story.</summary>
+        public static string TextEnding(string html, int maxChars)
+        {
+            var text = string.Join("\n\n", Paragraphs(html).TakeLast(2));
+            return text.Length <= maxChars ? text : "…" + text[^maxChars..].TrimStart();
+        }
+
+        private static IEnumerable<string> Paragraphs(string html) =>
+            Regex.Split(html, @"<br\s*/?>|</p>|</div>|</h[1-6]>", RegexOptions.IgnoreCase)
+                .Select(part => System.Net.WebUtility.HtmlDecode(Regex.Replace(part, "<[^>]+>", "")))
+                .Select(part => Regex.Replace(part, @"\s+", " ").Trim())
+                .Where(part => part.Length > 0);
+
         /// <summary>Titles can span several lines (e.g. "Chapter 12" + chapter name); collapse them to one line.</summary>
         public static string NormalizeTitle(string text) => Regex.Replace(text, @"\s+", " ").Trim();
 

@@ -66,7 +66,7 @@ else if (novel != null && editor != null && sites != null)
                     <label class="form-label" for="site">Site profile</label>
                     <select id="site" class="form-select" @bind="novel.Site">
                         <option value="">(none: set the XPaths below)</option>
-                        @foreach (var site in sites.Stock.Keys) { <option value="@site">@site</option> }
+                        @foreach (var site in sites.Names) { <option value="@site">@site</option> }
                     </select>
                 </div>
                 <div class="col-md-8">
