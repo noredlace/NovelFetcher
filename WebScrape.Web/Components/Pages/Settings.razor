@@ -1,0 +1,153 @@
+@page "/settings"
+
+<PageTitle>Settings · WebScrape</PageTitle>
+
+<h1 class="h3 mb-3">Settings</h1>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header">Daily schedule</div>
+            <div class="card-body">
+                @if (loadError != null)
+                {
+                    <div class="alert alert-danger py-2">@loadError</div>
+                }
+                else
+                {
+                    <p class="small text-body-secondary">
+                        Once a day, catch up every <b>enabled</b> novel (like <code>run --enabled</code>), each uploading to Calibre
+                        if it's set to. Failures show on the Novels page. Missed days aren't made up; the next day's run catches up.
+                    </p>
+                    <div class="alert alert-info py-2 small">The scheduler itself comes in phase 5; until then this is only saved.</div>
+
+                    @if (problems.Count > 0)
+                    {
+                        <div class="alert alert-danger py-2"><ul class="mb-0 ps-3">@foreach (var p in problems) { <li>@p</li> }</ul></div>
+                    }
+                    @if (saved) { <div class="alert alert-success py-2">Saved.</div> }
+
+                    <form @onsubmit="Save">
+                        <div class="form-check form-switch mb-3">
+                            <input id="enabled" class="form-check-input" type="checkbox" @bind="settings.ScheduleEnabled" />
+                            <label class="form-check-label" for="enabled">Run the enabled novels every day</label>
+                        </div>
+                        <div class="mb-3 col-sm-5">
+                            <label class="form-label" for="time">Daily run time</label>
+                            <input id="time" class="form-control" type="time" @bind="RunTime" @bind:format="HH:mm" />
+                            <div class="form-text">This PC's local time (24-hour).</div>
+                        </div>
+                        @if (settings.NextRun(DateTime.Now) is DateTime next)
+                        {
+                            <p class="small">Next run: @next.ToString("ddd yyyy-MM-dd HH:mm")</p>
+                        }
+                        <button type="submit" class="btn btn-primary">Save</button>
+                    </form>
+                    <div class="form-text mt-2">Saved to <code>@AppSettings.DefaultPath</code>.</div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card mb-3">
+            <div class="card-header">Calibre</div>
+            <div class="card-body small">
+                @if (calibre.Problem() is string calibreProblem)
+                {
+                    <div class="alert alert-warning py-2">@calibreProblem</div>
+                }
+                <dl class="row mb-2">
+                    <dt class="col-4">Server</dt><dd class="col-8 text-break">@Or(calibre.ServerUrl)</dd>
+                    <dt class="col-4">Library</dt><dd class="col-8">@Or(calibre.Library)</dd>
+                    <dt class="col-4">Login</dt><dd class="col-8">@Or(calibre.Username) · password @(calibre.Password.Length > 0 ? "set" : "not set")</dd>
+                    <dt class="col-4">calibredb</dt><dd class="col-8 text-break">@calibre.CalibredbPath @if (!CalibredbFound) { <span class="badge text-bg-warning ms-1">not found</span> }</dd>
+                </dl>
+                <p class="text-body-secondary mb-0">
+                    Read-only here. Set in <code>config/calibre.json</code> (copy <code>config/calibre.example.json</code>) or with the
+                    <code>CALIBRE_SERVER_URL</code>, <code>CALIBRE_LIBRARY</code>, <code>CALIBRE_USERNAME</code>, <code>CALIBRE_PASSWORD</code>
+                    and <code>CALIBREDB_PATH</code> environment variables (they win); restart the app after changing them.
+                </p>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">Folders</div>
+            <div class="card-body small">
+                <dl class="row mb-2">
+                    <dt class="col-4">Data folder</dt>
+                    <dd class="col-8 text-break">
+                        <code>@NovelStore.RootDirectory</code>
+                        @if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WEBSCRAPE_NOVELS_DIR"))) { <span class="badge text-bg-light border ms-1">from WEBSCRAPE_NOVELS_DIR</span> }
+                    </dd>
+                    <dt class="col-4">Stock config</dt><dd class="col-8 text-break"><code>@Path.GetDirectoryName(NovelCatalog.StockPath)</code></dd>
+                </dl>
+                <div class="fw-semibold mb-1">Your files in the data folder</div>
+                <ul class="list-unstyled mb-2">
+                    @foreach (var (label, path) in LocalFiles)
+                    {
+                        <li>@(File.Exists(path) ? "✓" : "–") <code>@Path.GetFileName(path)</code> <span class="text-body-secondary">@label</span></li>
+                    }
+                </ul>
+                <p class="text-body-secondary mb-0">
+                    The data folder is <code>novels/</code> at the repo root unless the <code>WEBSCRAPE_NOVELS_DIR</code> environment
+                    variable says otherwise (e.g. a mounted volume in Docker); restart the app after changing it.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private AppSettings settings = new();
+    private CalibreSettings calibre = new("", "", "", "", "");
+    private IReadOnlyList<string> problems = Array.Empty<string>();
+    private string? loadError;
+    private bool saved;
+
+    private static readonly (string Label, string Path)[] LocalFiles =
+    {
+        ("your novels (Add/Edit novel)", NovelCatalog.LocalPath),
+        ("your sites (Add site)", SiteProfileSet.LocalPath),
+        ("your overrides of stock sites", SiteProfileSet.OverridesPath),
+        ("these settings", AppSettings.DefaultPath),
+    };
+
+    protected override void OnInitialized()
+    {
+        try { settings = AppSettings.Load(); }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException) { loadError = ex.Message; }
+        calibre = CalibreSettings.Load();
+    }
+
+    private bool CalibredbFound =>
+        File.Exists(calibre.CalibredbPath)
+        || (!calibre.CalibredbPath.Contains('/') && !calibre.CalibredbPath.Contains('\\')
+            && (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
+                .Any(dir => File.Exists(Path.Combine(dir, calibre.CalibredbPath)) || File.Exists(Path.Combine(dir, calibre.CalibredbPath + ".exe"))));
+
+    private void Save()
+    {
+        saved = false;
+        problems = settings.Validate();
+        if (problems.Count > 0) { return; }
+        try
+        {
+            settings.Save();
+            saved = true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            problems = new[] { ex.Message };
+        }
+    }
+
+    /// <summary>The time input works with TimeOnly; the file keeps HH:mm text.</summary>
+    private TimeOnly? RunTime
+    {
+        get => settings.RunTime;
+        set => settings.DailyRunTime = value?.ToString(AppSettings.TimeFormat, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+    }
+
+    private static string Or(string value) => value.Length > 0 ? value : "(not set)";
+}
