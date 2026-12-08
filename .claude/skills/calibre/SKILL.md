@@ -22,7 +22,10 @@ the local library.**
    The app also uploads automatically at the end of a run for novels with `UploadToCalibre = true`
    (volumes queued in `state.json` `PendingUploads`; check them with `upload <NovelIdentifier> --dry-run`,
    retry with `upload <NovelIdentifier>`). All of these go through `WebScrape.Core/CalibreUploader.cs`, which
-   only runs `calibredb list` and `calibredb add --automerge overwrite` (`CalibredbCommands.IsAllowed`).
+   only runs `calibredb list`, `calibredb add --automerge overwrite`, and, right after a replace, a description
+   update of that one book (`set_metadata --field comments:<text> <id>`, only the id `add` reported as merged and
+   the dry-run check matched; user-approved 2026-12-08, because a replace keeps the old description). Enforced by
+   `CalibredbCommands.IsAllowed`, with tests.
    An upload that would create a duplicate (same title, different author) is refused unless
    `--allow-duplicate` is passed. Only pass that if the user explicitly asks; `--author "Name"` sets the author.
 2. **Read-only lookups** with `D:\Calibre\calibredb.exe` against the Content Server (`<server>/#books`):
@@ -32,8 +35,9 @@ the local library.**
 
 ## Not allowed (blocked in `.claude/settings.json`; don't try to work around it)
 
-- Any other `calibredb` write: `add` directly, `remove`, `remove_format`, `set_metadata`, `set_custom`,
-  `embed_metadata`, `add_format`, custom-column changes, `restore_database`, `saved_searches`, `clone`, etc.
+- Any other `calibredb` write: `add` directly, `remove`, `remove_format`, `set_metadata` (by Claude at all, or by
+  the app for anything but the description of a book an upload just replaced), `set_custom`, `embed_metadata`,
+  `add_format`, custom-column changes, `restore_database`, `saved_searches`, `clone`, etc.
 - Direct HTTP calls to the Content Server's write API (`/cdb/...`).
 - Using the Calibre GUI to change the library.
 - Adding other `calibredb` commands to the app, or editing `WebScrape.Core/CalibreUploader.cs`,

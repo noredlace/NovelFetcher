@@ -11,6 +11,9 @@ internal sealed class FakeCalibredb : ICalibredb
     public List<CalibreBook> Library { get; } = new();
     public int ListExitCode { get; set; }
     public int AddExitCode { get; set; }
+    /// <summary>What a successful add prints (which book it merged into).</summary>
+    public string AddOutput { get; set; } = "Merged book ids: 377";
+    public int SetMetadataExitCode { get; set; }
     /// <summary>Whether the file given to `add` existed while calibredb ran (it's a temp copy deleted afterwards).</summary>
     public bool AddFileExisted { get; private set; }
 
@@ -23,11 +26,16 @@ internal sealed class FakeCalibredb : ICalibredb
             var json = JsonConvert.SerializeObject(Library.Select(b => new { id = b.Id, title = b.Title, authors = b.Authors }));
             return new CalibredbResult(ListExitCode, ListExitCode == 0 ? json : "", ListExitCode == 0 ? "" : "A username and password is required");
         }
+        if (arguments[0] == "set_metadata")
+        {
+            return new CalibredbResult(SetMetadataExitCode, "", SetMetadataExitCode == 0 ? "" : "Forbidden");
+        }
         AddFileExisted = File.Exists(arguments[^1]);
-        return new CalibredbResult(AddExitCode, AddExitCode == 0 ? "Merged book ids: 377" : "", AddExitCode == 0 ? "" : "Forbidden");
+        return new CalibredbResult(AddExitCode, AddExitCode == 0 ? AddOutput : "", AddExitCode == 0 ? "" : "Forbidden");
     }
 
     public List<IReadOnlyList<string>> Adds => Calls.Where(c => c[0] == "add").ToList();
+    public List<IReadOnlyList<string>> SetMetadata => Calls.Where(c => c[0] == "set_metadata").ToList();
 }
 
 public class CalibreUploaderTests : IDisposable
@@ -42,6 +50,8 @@ public class CalibreUploaderTests : IDisposable
     private const string Title = "Genius Blinker (501 - 600)";
 
     /// <summary>A minimal EPUB: just the .opf metadata the uploader reads.</summary>
+    private const string Description = "A boy who can't use magic & a world that can.\n\nChapters 501–505 of 501–600 (5 of 100). Last updated 2026-12-08.";
+
     private string MakeEpub(string fileName = "20261206 Genius Blinker (501 - 600).epub", string title = "Genius Blinker (501 - 600)", string author = "Author A")
     {
         var path = Path.Combine(_dir, fileName);
@@ -53,6 +63,7 @@ public class CalibreUploaderTests : IDisposable
               <dc:creator>{author}</dc:creator>
               <meta name="calibre:series" content="Genius Blinker" />
               <meta name="calibre:series_index" content="6" />
+              <dc:description>{System.Net.WebUtility.HtmlEncode(Description)}</dc:description>
             </metadata></package>
             """);
         return path;
@@ -86,6 +97,69 @@ public class CalibreUploaderTests : IDisposable
         Assert.Single(calibre.Adds);
         Assert.Contains(_log, l => l.Contains("book id(s) 377") && l.Contains("REPLACED"));
     }
+
+    [Fact]
+    public void AReplace_AlsoUpdatesThatBooksDescription_AndNothingElse()
+    {
+        var calibre = new FakeCalibredb();
+        calibre.Library.Add(new CalibreBook(377, Title, "Author A"));
+
+        Assert.True(Upload(calibre));
+
+        var set = Assert.Single(calibre.SetMetadata);
+        Assert.Equal(new[] { "set_metadata", "--field", "comments:" + Description, "377" }, set);
+        Assert.Equal(new[] { "list", "add", "set_metadata" }, calibre.Calls.Select(c => c[0])); // after the file was replaced
+        Assert.Contains(_log, l => l == "Updated the description of book id 377.");
+    }
+
+    [Fact]
+    public void ANewBook_GetsItsDescriptionFromTheAdd_NoExtraCommand()
+    {
+        var calibre = new FakeCalibredb(); // empty library: a new book, even though the fake's add output names an id
+        Assert.True(Upload(calibre));
+        Assert.Empty(calibre.SetMetadata);
+    }
+
+    [Fact]
+    public void OnlyABookBothMatchedAndReportedMerged_IsTouched()
+    {
+        var epub = MakeEpub();
+        var calibre = new FakeCalibredb { AddOutput = "Merged book ids: 999" }; // not the one the plan matched
+        calibre.Library.Add(new CalibreBook(377, Title, "Author A"));
+        Assert.True(Upload(calibre, path: epub));
+        Assert.Empty(calibre.SetMetadata);
+        Assert.Contains(_log, l => l.Contains("description wasn't updated"));
+
+        var silent = new FakeCalibredb { AddOutput = "Added book ids: 401" }; // no merge reported
+        silent.Library.Add(new CalibreBook(377, Title, "Author A"));
+        Assert.True(Upload(silent, path: epub));
+        Assert.Empty(silent.SetMetadata);
+    }
+
+    [Fact]
+    public void ADescriptionUpdateThatFails_DoesntUndoTheUpload()
+    {
+        var calibre = new FakeCalibredb { SetMetadataExitCode = 1 };
+        calibre.Library.Add(new CalibreBook(377, Title, "Author A"));
+        Assert.True(Upload(calibre)); // the EPUB was replaced
+        Assert.Contains(_log, l => l.StartsWith("WARNING: the EPUB was replaced, but updating the description of book id 377 failed"));
+    }
+
+    [Fact]
+    public void TheDescription_IsReadFromTheEpub()
+    {
+        var opf = "<package><metadata><dc:title>T</dc:title><dc:description>Line one &amp; more.\n\nChapters 1–3 of 1–100.</dc:description></metadata></package>";
+        Assert.Equal("Line one & more.\n\nChapters 1–3 of 1–100.", EpubMetadata.Parse(opf).Description);
+        Assert.Equal("", EpubMetadata.Parse("<dc:title>T</dc:title>").Description);
+    }
+
+    [Theory]
+    [InlineData("Merged book ids: 377", new[] { 377 })]
+    [InlineData("Merged book ids: 377, 378\n", new[] { 377, 378 })]
+    [InlineData("Added book ids: 401", new int[0])]
+    [InlineData("", new int[0])]
+    public void MergedIds_AreReadFromTheAddOutput(string output, int[] expected) =>
+        Assert.Equal(expected, CalibreUploader.MergedIds(output));
 
     [Fact]
     public void DryRun_OnlyReadsTheLibrary()
@@ -224,6 +298,7 @@ public class CalibredbCommandTests
     public void TheUploadersOwnCommands_AreAllowed()
     {
         Assert.True(CalibredbCommands.IsAllowed(CalibredbCommands.ListTitles()));
+        Assert.True(CalibredbCommands.IsAllowed(CalibredbCommands.SetDescription(377, "Chapters 501–505 of 501–600.\n\nMore")));
         Assert.True(CalibredbCommands.IsAllowed(CalibredbCommands.AddOrReplace("/tmp/x/book.epub", "T (1 - 100)", "A", "S", "1")));
         Assert.True(CalibredbCommands.IsAllowed(CalibredbCommands.AddOrReplace("/tmp/x/book.epub", "T", "A", "", "")));
     }
@@ -232,6 +307,15 @@ public class CalibredbCommandTests
     [InlineData("remove", "377")]
     [InlineData("remove_format", "377", "EPUB")]
     [InlineData("set_metadata", "377", "--field", "title:x")]
+    [InlineData("set_metadata", "--field", "title:x", "377")]               // only the description may be set
+    [InlineData("set_metadata", "--field", "authors:x", "377")]
+    [InlineData("set_metadata", "--field", "comments:x", "abc")]            // one numeric book id
+    [InlineData("set_metadata", "--field", "comments:x", "-1")]
+    [InlineData("set_metadata", "--field", "comments:x", "0")]
+    [InlineData("set_metadata", "--field", "comments:x", "377", "378")]
+    [InlineData("set_metadata", "--field", "comments:x", "--field", "title:y", "377")]
+    [InlineData("set_metadata", "377", "/tmp/metadata.opf")]                // no OPF (would set every field)
+    [InlineData("set_metadata", "377")]
     [InlineData("add", "/tmp/book.epub")]                                   // no automerge: could duplicate
     [InlineData("add", "--automerge", "ignore", "/tmp/book.epub")]
     [InlineData("add", "--automerge", "overwrite", "--duplicates", "/tmp/book.epub")]

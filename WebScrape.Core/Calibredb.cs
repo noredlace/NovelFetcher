@@ -111,9 +111,12 @@ namespace WebScrape
     }
 
     /// <summary>
-    /// The only calibredb commands the app may run: reading the library's titles, and add-or-replace of one EPUB.
-    /// Anything else (remove, set_metadata, add without automerge overwrite, ...) is refused before calibredb starts.
-    /// Writing to Calibre beyond this needs the user's explicit OK (see CLAUDE.md).
+    /// The only calibredb commands the app may run: reading the library's titles, add-or-replace of one EPUB, and setting
+    /// the description (comments) of one book by id, which the uploader does only for the book an upload just replaced
+    /// (user-approved 2026-12-08: --automerge overwrite replaces the file but keeps the old description, so a growing
+    /// volume kept saying "Chapters 501–501"). Anything else (remove, other set_metadata fields or an OPF, add without
+    /// automerge overwrite, ...) is refused before calibredb starts. Writing to Calibre beyond this needs the user's
+    /// explicit OK (see CLAUDE.md).
     /// </summary>
     public static class CalibredbCommands
     {
@@ -133,11 +136,22 @@ namespace WebScrape
             return args;
         }
 
+        /// <summary>Set one book's description (Calibre's "comments" field) and nothing else.</summary>
+        public static IReadOnlyList<string> SetDescription(int bookId, string description) =>
+            new[] { "set_metadata", "--field", "comments:" + description, bookId.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+
         private static readonly HashSet<string> AddOptionsWithValue = new() { "--title", "--authors", "--series", "--series-index" };
 
         public static bool IsAllowed(IReadOnlyList<string> args)
         {
             if (args.SequenceEqual(ListTitles())) { return true; }
+
+            // set_metadata --field comments:<text> <book id>: exactly this shape, only the comments field, one numeric id.
+            if (args.Count > 0 && args[0] == "set_metadata")
+            {
+                return args.Count == 4 && args[1] == "--field" && args[2].StartsWith("comments:", StringComparison.Ordinal)
+                    && int.TryParse(args[3], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) && id > 0;
+            }
 
             // add --automerge overwrite [--title X] [--authors X] [--series X] [--series-index X] <one .epub file>
             if (args.Count < 4 || args[0] != "add" || args[1] != "--automerge" || args[2] != "overwrite") { return false; }
