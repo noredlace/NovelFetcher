@@ -1,6 +1,6 @@
 {
-  "_readme": "Copy this file to config/calibre.json (git-ignored) and fill in your values. Environment variables (CALIBRE_SERVER_URL, CALIBRE_LIBRARY, CALIBRE_USERNAME, CALIBRE_PASSWORD, CALIBREDB_PATH) override these.",
-  "serverUrl": "http://192.168.1.100:9081",
+  "_readme": "The old way to set Calibre, kept to show the format: a config/calibre.json like this is imported once on the first start and then no longer read. Set the Calibre connection on the web UI's Settings page instead (or with the CALIBRE_* environment variables, which win).",
+  "serverUrl": "http://localhost:8080",
   "library": "books",
   "username": "scraper",
   "password": "change-me",

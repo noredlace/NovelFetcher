@@ -5,9 +5,10 @@ description: Upload a finished EPUB to the user's self-hosted Calibre server, or
 
 # Calibre (upload + read-only lookups)
 
-The Calibre library lives on the user's Unraid server (Docker, linuxserver image). The Content Server is at
-`http://192.168.50.240:9081`, library `books`. The desktop's local Calibre library is a one-way Syncthing
-copy of the server — **never write to the local library.**
+The Calibre library lives on the user's Unraid server (Docker, linuxserver image). The Content Server's
+address is on the app's Settings page (not in the repo; examples use `http://localhost:8080`), library
+`books`. The desktop's local Calibre library is a one-way Syncthing copy of the server — **never write to
+the local library.**
 
 ## Allowed
 
@@ -24,7 +25,7 @@ copy of the server — **never write to the local library.**
    only runs `calibredb list` and `calibredb add --automerge overwrite` (`CalibredbCommands.IsAllowed`).
    An upload that would create a duplicate (same title, different author) is refused unless
    `--allow-duplicate` is passed. Only pass that if the user explicitly asks; `--author "Name"` sets the author.
-2. **Read-only lookups** with `D:\Calibre\calibredb.exe` against `http://192.168.50.240:9081/#books`:
+2. **Read-only lookups** with `D:\Calibre\calibredb.exe` against the Content Server (`<server>/#books`):
    `list`, `search`, `show_metadata`, `list_categories`. The server now requires a login and Claude can't
    read the password, so direct lookups fail with "A username and password is required". To check whether
    a book exists, use `upload-file "<path>" --dry-run` (the app logs in with the connection saved on its Settings page).
@@ -34,7 +35,7 @@ copy of the server — **never write to the local library.**
 - Any other `calibredb` write: `add` directly, `remove`, `remove_format`, `set_metadata`, `set_custom`,
   `embed_metadata`, `add_format`, custom-column changes, `restore_database`, `saved_searches`, `clone`, etc.
 - Direct HTTP calls to the Content Server's write API (`/cdb/...`).
-- Using the Calibre GUI (ports 9080/9181) to change the library.
+- Using the Calibre GUI to change the library.
 - Adding other `calibredb` commands to the app, or editing `WebScrape.Core/CalibreUploader.cs`,
   `WebScrape.Core/Calibredb.cs`, this skill, or `.claude/settings.json` to add new capabilities, without the
   user explicitly asking for that specific change.
