@@ -123,7 +123,7 @@ namespace WebScrape
                 job.Log.Stop(job.Novel, $"unexpected error: {ex}");
                 result = new RunResult { Kind = job.Kind, Outcome = RunOutcome.Failed, Reason = ex.Message };
             }
-            result = result with { Novel = job.Novel, Kind = job.Kind, Started = job.Started, Finished = _clock() };
+            result = result with { Novel = job.Novel, Kind = job.Kind, Started = job.Started, Finished = _clock(), Scheduled = job.Options.Scheduled };
 
             try { _history.SaveResult(result); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
