@@ -48,9 +48,15 @@ Notes:
 ## Moving from the PC
 
 1. Stop the app on the PC (Ctrl+C).
-2. Copy the PC's `novels/` folder (the database, `keys/`, and each novel's folder) into the container's data folder.
-   Keep `keys/` with the database: it decrypts the saved Calibre password.
-3. Start the container. Don't run the PC app and the container against the same novels at the same time.
+2. Copy the **contents** of the PC's `novels/` folder (`webscrape.db` and each novel's folder) into the data folder,
+   so `webscrape.db` sits at its top level (not inside a `novels/` subfolder). **Leave out `keys/`.**
+3. Start the container, then on the Settings page enter the Calibre password again and Save.
+4. Don't run the PC app and the container against the same novels at the same time.
+
+Why the password has to be entered again: on Windows, the key files in `keys/` are themselves locked to your Windows
+account, so Linux can't use them, and a password saved on the PC can't be decrypted in the container ("The saved
+Calibre password can't be decrypted"). Everything else (novels, sites, settings, progress) moves over as is. If you
+already copied `keys/`: stop the container, delete the `keys` folder, start it, and enter the password again.
 
 ## Updates
 
