@@ -1,6 +1,6 @@
-# 0008: Publish images to ghcr.io, Unraid pulls updates
+# 0008: Publish images to Docker Hub, Unraid pulls updates
 
-Status: Proposed (depends on 0005)
+Status: Accepted (2026-12-08; registry changed from ghcr.io to Docker Hub, see below)
 Date: 2026-12-06
 
 ## Context
@@ -28,6 +28,19 @@ How Unraid gets new versions:
 - Unraid follows `latest` and updates through the Auto Update plugin (or by hand).
 - Releases are optional for later: publishing a GitHub Release would add version tags (`v1.3.0`, `v1`) and a stable
   tag to the image that was already built for that commit, not a rebuild.
+
+## Change (2026-12-08): Docker Hub instead of ghcr.io
+
+I already publish my other images to Docker Hub, so this one goes there too: one place to look, and Unraid's app
+search finds Docker Hub images. The cost is two repository secrets (`DOCKER_USERNAME`, `DOCKER_PASSWORD`, a
+Read & Write access token); the user name comes from the secret, so it isn't written in the repo.
+
+Built as `.github/workflows/docker.yml`, triggered when the Tests workflow passes on master (`workflow_run`), monthly,
+or by hand. Two images, because the tools are ~2 GB and the app ~31 MB:
+- `<user>/novelfetcher-base` (ASP.NET runtime, Chrome + Xvfb, calibredb): rebuilt only when `docker/base/` changed, when
+  it doesn't exist yet, monthly (new Chrome), or on request; tags `latest` and the date.
+- `<user>/novelfetcher` (the app on it): every time; tags `latest` and `sha-<commit>`.
+Unraid setup and the secrets: [docs/unraid.md](../unraid.md).
 
 ## Consequences
 
