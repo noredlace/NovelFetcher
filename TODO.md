@@ -26,6 +26,7 @@
 - Genius Blinker chapter 50 writes a magic word in Fraktur math letters (U+1D586-1D59F, real text, kept). Kobo fonts may show boxes there; check on the e-reader.
 - The "up to date" path (Next disabled or missing on the newest chapter) hasn't been hit on a live site yet.
 - The low-visible-text warning (`keptTextLength < 500`) hasn't been triggered yet.
+- Browser hang on Unraid (2026-12-09, 03:01, scheduled run of TheGeniusWarriorWhoRemembersEverything on fenrirealm): ChromeDriver didn't answer for 60s while looking for Next. Runs now stop cleanly and still build/queue the volumes saved before it. If it happens again, check whether two Chromes were running at once (memory / `--shm-size`) and which chapter it was on.
 
 ## Done
 - 2026-12-08: Two run limits per novel: manual run limit (`Loop`, the Run box overrides it; new novels 50) and scheduled run limit (`ScheduledLoop`, default 10, used by the daily run). Small defaults so a new site with a bad Next button stops early; existing novels keep their manual limit and get 10 for scheduled runs without any change to stored data. The form and the novel page show both. Added the chapter viewer idea to ROADMAP (Later ideas).
