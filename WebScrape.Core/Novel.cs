@@ -331,7 +331,7 @@ namespace WebScrape
                     }
                     if (resume.Snapshot == null)
                     {
-                        Stop($"couldn't find the chapter title/text on {driver.Url} within {ChapterWait.DefaultTimeout.TotalSeconds:0}s.");
+                        Stop(NotLoadedMessage(driver.Url, IsStillLoading(js), NotReadySelector));
                         return newChapterNumbers;
                     }
 
@@ -366,7 +366,7 @@ namespace WebScrape
                     }
                     if (wait.Outcome == WaitOutcome.Missing || wait.Snapshot == null)
                     {
-                        Stop($"couldn't find the chapter title/text on {driver.Url} within {ChapterWait.DefaultTimeout.TotalSeconds:0}s.");
+                        Stop(NotLoadedMessage(driver.Url, IsStillLoading(js), NotReadySelector));
                         break;
                     }
                     if (wait.Outcome == WaitOutcome.Unchanged)
@@ -615,6 +615,23 @@ namespace WebScrape
 
         /// <summary>True when the chapter's visible text is below MinChapterTextLength (0 = never).</summary>
         public bool IsTooShort(int keptTextLength) => MinChapterTextLength > 0 && keptTextLength < MinChapterTextLength;
+
+        /// <summary>
+        /// Why a run stopped on a page with no readable chapter. If the site's loading placeholder (NotReadySelector) is
+        /// still showing, says so: the chapter exists but never finished loading (seen on fenrirealm, chapter 893 stuck on
+        /// "Verifying access…"), which is different from a wrong page or a changed layout.
+        /// </summary>
+        public static string NotLoadedMessage(string url, bool stillLoading, string notReadySelector) => stillLoading
+            ? $"the chapter at {url} was still loading after {ChapterWait.DefaultTimeout.TotalSeconds:0}s (the site's loading placeholder '{notReadySelector}' never went away). Nothing saved for it; the next run tries again."
+            : $"couldn't find the chapter title/text on {url} within {ChapterWait.DefaultTimeout.TotalSeconds:0}s.";
+
+        /// <summary>True when NotReadySelector is set and the page still shows it.</summary>
+        private bool IsStillLoading(IJavaScriptExecutor js)
+        {
+            if (string.IsNullOrWhiteSpace(NotReadySelector)) { return false; }
+            try { return js.ExecuteScript("return document.querySelector(arguments[0]) !== null;", NotReadySelector) is true; }
+            catch (WebDriverException) { return false; }
+        }
 
         /// <summary>True when LockedSelector is set and matches something on the page.</summary>
         private bool IsLocked(IJavaScriptExecutor js)

@@ -1,6 +1,6 @@
 {
   "Fenrirealm": {
-    "Version": 20261206,
+    "Version": 20261211,
     "TitleXPath": "//div[contains(@class,'chapter-view')]//h2",
     "BodyXPath": "//div[starts-with(@id,'reader-area-')]",
     "NextButtonXPath": "//button[normalize-space()='Next Chapter']",
@@ -11,10 +11,12 @@
       "#comments"
     ],
     "NotReadySelector": ".lucide-loader-circle",
+    "LockedSelector": "input[type='password']",
     "Notes": [
       "Old XPaths (fenrirealm layout before Nov 2026): TitleXPath //*[@id=\"reader-area\"]/div/div[2]/div[1]/h2, BodyXPath //*[@id=\"reader-area\"]/div/div[2], NextButtonXPath //*[@id=\"reader-area\"]/div/div[2]/div[6]/button[2]",
       "ExcludedSelectors: aria-hidden divs, the ads banner, script tags, the comments section",
-      "NotReadySelector: before the real text, the chapter area shows a spinner with \"Verifying access…\". ChapterWait must not take that for the chapter (spike S1 saved a 21-char stub; ADR 0005). Matched by the spinner icon, not the wording."
+      "NotReadySelector: before the real text, the chapter area shows a spinner with \"Verifying access…\". ChapterWait must not take that for the chapter (spike S1 saved a 21-char stub; ADR 0005). Matched by the spinner icon, not the wording.",
+      "LockedSelector (2026-12-11): on the newest free chapter, Next Chapter sends you to the login page (/auth/login: username, password, Google/Discord) because the next one is early access. Before, that ended as \"Up to date: Next didn't lead to a newer chapter\"; now it stops as \"chapter N is locked\". Matched by the login form's password field, which a chapter page never has. Seen after Absolute Regression 894."
     ]
   },
   "JadeScrolls": {

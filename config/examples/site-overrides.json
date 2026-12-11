@@ -1,7 +1,7 @@
 {
   "Fenrirealm": {
     "Mode": "Custom",
-    "BasedOnVersion": 20261206,
+    "BasedOnVersion": 20261211,
     "NextButtonXPath": "//a[@rel='next']",
     "Notes": [
       "Custom: these fields replace the stock Fenrirealm profile's; fields left out keep the stock value.",

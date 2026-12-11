@@ -35,11 +35,25 @@ public class MigrationTests
         Assert.All(LegacySiteProfiles.All.Keys, site => Assert.Contains(site, stock.Keys)); // sites added later are fine
         foreach (var (site, legacy) in LegacySiteProfiles.All)
         {
-            var expected = Fields(legacy, nameof(SiteProfile.Version), nameof(SiteProfile.Notes));
-            var actual = Fields(stock[site], nameof(SiteProfile.Version), nameof(SiteProfile.Notes));
+            // Fields changed on purpose since the migration are checked below instead.
+            var changed = ChangedSinceMigration.Where(c => c.Site == site).Select(c => c.Field);
+            var skip = new[] { nameof(SiteProfile.Version), nameof(SiteProfile.Notes) }.Concat(changed).ToArray();
+            var expected = Fields(legacy, skip);
+            var actual = Fields(stock[site], skip);
             Assert.True(JToken.DeepEquals(expected, actual), $"Site '{site}' differs.\nC#:   {expected}\nJSON: {actual}");
         }
+        foreach (var (site, field, value) in ChangedSinceMigration)
+        {
+            Assert.Equal(value, Fields(stock[site])[field]!.ToString());
+        }
     }
+
+    /// <summary>Stock profile fields deliberately changed after the migration from the C# profiles (each with its date).</summary>
+    private static readonly (string Site, string Field, string Value)[] ChangedSinceMigration =
+    {
+        // 2026-12-11: Next on the newest free chapter goes to the login page (early access); its password field = locked.
+        ("Fenrirealm", nameof(SiteProfile.LockedSelector), "input[type='password']"),
+    };
 
     [Fact]
     public void TheStarterNovelList_LoadsWithKnownSites()

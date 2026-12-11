@@ -124,6 +124,36 @@ public class ChapterWaitTests
     }
 
     [Fact]
+    public void NextStartedLoadingButNeverFinished_IsMissing_NotUnchanged()
+    {
+        // Fenrirealm 2026-12-11: after Next the page left chapter 892 and stayed on the loading spinner (the snapshot reads
+        // null while it shows). That used to end as Unchanged, i.e. "Up to date", hiding a chapter that didn't load.
+        var (result, _, waited) = Run(Chapter1, Chapter1, Chapter1, null);
+        Assert.Equal(WaitOutcome.Missing, result.Outcome);
+        Assert.Null(result.Snapshot);
+        Assert.True(waited >= Timeout);
+    }
+
+    [Fact]
+    public void TheNotLoadedMessage_SaysWhenTheLoadingPlaceholderIsStillShowing()
+    {
+        var stuck = Novel.NotLoadedMessage("https://fenrirealm.com/series/absolute-regression/893", stillLoading: true, ".lucide-loader-circle");
+        Assert.Contains("/893 was still loading after 30s", stuck);
+        Assert.Contains("'.lucide-loader-circle'", stuck);
+        Assert.Contains("next run tries again", stuck);
+
+        Assert.Equal("couldn't find the chapter title/text on https://x/1 within 30s.", Novel.NotLoadedMessage("https://x/1", stillLoading: false, ""));
+    }
+
+    [Fact]
+    public void ABriefBlankWhileStillOnTheOldChapter_IsStillUnchanged()
+    {
+        var (result, _, _) = Run(Chapter1, Chapter1, null, Chapter1);
+        Assert.Equal(WaitOutcome.Unchanged, result.Outcome);
+        Assert.Equal(Chapter1, result.Snapshot);
+    }
+
+    [Fact]
     public void TitleOrBodyNeverAppears_ReportsMissing()
     {
         var (result, _, _) = Run(Chapter1, (PageSnapshot?)null);
