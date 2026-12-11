@@ -11,6 +11,7 @@ public class ChapterNumberTests
     [InlineData("chapter12", 12)]
     [InlineData("Chapter 786: Even No Matter How Busy", 786)]
     [InlineData("42 - The Title", 42)]
+    [InlineData("Chapter 3\nThe Martial God's Fortuitous Encounter", 3)] // penguin-squad header: number line + h1
     public void ParsesTheChapterNumber(string title, int expected)
     {
         Assert.Equal(expected, NovelStore.ParseChapterNumber(title));
