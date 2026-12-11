@@ -7,9 +7,9 @@ namespace WebScrape
     {
         /// <summary>A (new) chapter is on the page and has stopped changing.</summary>
         Ready,
-        /// <summary>The page still shows the previous chapter (e.g. Next did nothing on the newest chapter).</summary>
+        /// <summary>The page still shows the previous chapter at the end of the wait (e.g. Next did nothing on the newest chapter).</summary>
         Unchanged,
-        /// <summary>The title or body never appeared (wrong page, login wall, layout change).</summary>
+        /// <summary>At the end of the wait there's no readable chapter (wrong page, login wall, layout change, still loading).</summary>
         Missing,
         /// <summary>The site's locked marker showed up (paywalled chapter); no point waiting for a chapter that won't come.</summary>
         Locked,
@@ -62,7 +62,11 @@ namespace WebScrape
                 }
                 else
                 {
+                    // The page moved on (navigating, or a loading placeholder like fenrirealm's "Verifying access…"):
+                    // forget the old chapter, so a page that never finishes loading ends as Missing, not as "Next did
+                    // nothing" (which made a stuck chapter 893 look like "up to date" after 892).
                     candidate = null;
+                    last = null;
                 }
 
                 // Not ready yet: is it a locked chapter instead? (Only a page that's moved on: the one we left isn't.)
