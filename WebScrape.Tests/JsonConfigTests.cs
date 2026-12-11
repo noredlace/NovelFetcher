@@ -188,11 +188,27 @@ public class ConfigFileTests : IDisposable
     }
 
     [Fact]
-    public void NovelOnAnUnknownSite_IsAClearError()
+    public void NovelOnAnUnknownSite_IsMarkedUnavailable_AndTheRestStillLoad()
     {
-        var stock = Write("stock.json", """[ { "NovelIdentifier": "A", "Site": "Nope" } ]""");
-        var ex = Assert.Throws<InvalidOperationException>(() => NovelCatalog.LoadFrom(stock, null, TestConfig.StockSites()));
-        Assert.Contains("'Nope'", ex.Message);
+        // E.g. a novel on a stock site that only a newer build has: it shouldn't take the whole list down.
+        var stock = Write("stock.json", """[ { "NovelIdentifier": "A", "Site": "Nope" }, { "NovelIdentifier": "B", "Site": "Fenrirealm" } ]""");
+        var log = new CollectingScrapeLog();
+
+        var novels = NovelCatalog.LoadFrom(stock, null, TestConfig.StockSites(), log);
+
+        Assert.Contains("'Nope'", novels[0].Unavailable);
+        Assert.Equal("", novels[0].TitleXPath); // no profile applied
+        Assert.Null(novels[1].Unavailable);
+        Assert.NotEqual("", novels[1].TitleXPath);
+        Assert.Contains(log.Lines, l => l.Message.Contains("'A' can't run") && l.Message.Contains("'Nope'"));
+        Assert.Equal("Nope (unknown site)", NovelStatus.SiteLabel("Nope", TestConfig.StockSites()));
+    }
+
+    [Fact]
+    public void Unavailable_IsNeverStored()
+    {
+        var novel = new Novel { NovelIdentifier = "A", Site = "Nope", Unavailable = "its site 'Nope' isn't known" };
+        Assert.DoesNotContain("Unavailable", Newtonsoft.Json.JsonConvert.SerializeObject(novel));
     }
 
     [Fact]

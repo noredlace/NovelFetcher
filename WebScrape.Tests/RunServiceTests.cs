@@ -80,6 +80,23 @@ public class RunServiceTests : IDisposable
     }
 
     [Fact]
+    public void ANovelOnAnUnknownSite_CantRun_ButCanBuild()
+    {
+        var novel = N("GW");
+        novel.Unavailable = "its site 'Nope' isn't a known site profile";
+
+        Assert.Null(_service.TryStart(novel, JobKind.Run, null, out var refusal));
+        Assert.Contains("GW can't run", refusal);
+        Assert.Contains("'Nope'", refusal);
+        Assert.Empty(_service.ActiveJobs);
+
+        var build = _service.TryStart(novel, JobKind.Build, null, out _);
+        Assert.NotNull(build);
+        _runner.Release();
+        Assert.True(build!.Completion.Wait(Timeout));
+    }
+
+    [Fact]
     public void DifferentNovels_RunInParallel()
     {
         _runner.Started = new CountdownEvent(2);

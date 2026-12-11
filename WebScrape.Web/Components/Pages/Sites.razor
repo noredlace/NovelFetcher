@@ -66,6 +66,23 @@
                     <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="sites/@Uri.EscapeDataString(name)">Edit</a></td>
                 </tr>
             }
+            @* Sites that novels use but that don't exist (e.g. a stock site only a newer build has): those novels can't run. *@
+            @foreach (var missing in snapshot.Novels.Where(n => n.Site.Length > 0 && !sites.HasSite(n.Site)).GroupBy(n => n.Site, StringComparer.OrdinalIgnoreCase))
+            {
+                <tr class="opacity-50" title="No profile named '@missing.Key': its novels can't run until it exists (update the app, or add it as your own site)">
+                    <td>@missing.Key</td>
+                    <td><span class="badge text-bg-secondary">not found</span></td>
+                    <td class="small">-</td>
+                    <td><span class="text-body-secondary">-</span></td>
+                    <td class="small">
+                        @foreach (var n in missing)
+                        {
+                            <a class="me-2" href="novels/@Uri.EscapeDataString(n.NovelIdentifier)">@n.NovelIdentifier</a>
+                        }
+                    </td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="new-site">Add site</a></td>
+                </tr>
+            }
         </tbody>
     </table>
 }

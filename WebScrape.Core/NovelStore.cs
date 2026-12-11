@@ -132,11 +132,14 @@ namespace WebScrape
         }
 
         /// <summary>Read back a saved chapter's body HTML (what goes into the EPUB).</summary>
-        public string LoadChapterBody(ChapterRecord record)
+        public string LoadChapterBody(ChapterRecord record) => ReadChapterBody(ChaptersDirectory, record);
+
+        /// <summary>A saved chapter's body HTML as it goes into the EPUB, without creating any folders (the chapter viewer).</summary>
+        public static string ReadChapterBody(string chaptersDirectory, ChapterRecord record)
         {
             // Strip invisible characters again on the way out, so chapters saved before a filter
             // improvement are cleaned when the EPUB is rebuilt (no re-scrape needed).
-            return Novel.CleanChapterHtml(ExtractBody(File.ReadAllText(Path.Combine(ChaptersDirectory, record.File))));
+            return Novel.CleanChapterHtml(ExtractBody(File.ReadAllText(Path.Combine(chaptersDirectory, record.File))));
         }
 
         public static string ExtractBody(string xhtml)

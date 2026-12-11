@@ -132,7 +132,7 @@ marked "scheduled"; the Novels page shows the next run and who's waiting.
 
 - Chapter viewer (the user's idea, 2026-12-08): on a novel's page, drill down from a volume to its chapters (number,
   title, size, when saved) and open one to read the saved, cleaned chapter as it goes into the EPUB, to review
-  cleanup and spot bad saves. Per chapter, "fetch again": re-scrape just that chapter's URL (a new job kind through
+  cleanup and spot bad saves. (Viewing done 2026-12-11; still to do:) Per chapter, "fetch again": re-scrape just that chapter's URL (a new job kind through
   RunService, live site, so a confirm step), replace the saved file, rebuild that volume and queue its upload.
   Maybe "fetch again from here" for a bad stretch.
 
