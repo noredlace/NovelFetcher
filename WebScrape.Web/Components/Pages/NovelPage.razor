@@ -32,6 +32,14 @@ else
         else if (novel.UploadToCalibre) { <span class="badge badge-neutral border ms-1 text-body-secondary" title="Calibre uploads are turned off on the Settings page">uploads (Calibre off)</span> }
     </p>
 
+    @if (novel.Unavailable != null)
+    {
+        <div class="alert alert-secondary py-2">
+            <b>Can't run:</b> @novel.Unavailable
+            Saved chapters and volumes can still be viewed, downloaded and rebuilt.
+            <a href="novels/@Uri.EscapeDataString(novel.NovelIdentifier)/edit">Edit</a> · <a href="sites">Sites</a>
+        </div>
+    }
     @if (message != null)
     {
         <div class="alert alert-info alert-dismissible py-2">
@@ -102,7 +110,7 @@ else
                                 <label class="form-check-label small" for="upload">Upload changed volumes to Calibre</label>
                             </div>
                         }
-                        <button class="btn btn-primary" @onclick="Run">Run</button>
+                        <button class="btn btn-primary" disabled="@(novel.Unavailable != null)" title="@(novel.Unavailable != null ? $"Can't run: {novel.Unavailable}" : null)" @onclick="Run">Run</button>
                         <hr />
                         <button class="btn btn-sm btn-outline-secondary" title="Rebuild every volume from saved chapters (no web requests, no upload)" @onclick="() => Start(JobKind.Build, RunOptions.None)">Rebuild EPUBs</button>
                         @if (state?.PendingUploads.Count > 0 && calibreOn)
@@ -136,8 +144,16 @@ else
                     <tbody>
                         @foreach (var v in volumes)
                         {
+                            var open = expanded.Contains(v.FileName);
                             <tr>
-                                <td class="ps-3 small">@v.FileName</td>
+                                <td class="ps-3 small">
+                                    @if (v.FirstChapter != null)
+                                    {
+                                        <button class="btn btn-sm btn-link p-0 me-1 text-decoration-none" title="@(open ? "Hide" : "Show") the chapters in this volume"
+                                                aria-expanded="@(open ? "true" : "false")" @onclick="() => ToggleVolume(v)">@(open ? "▾" : "▸")</button>
+                                    }
+                                    @v.FileName
+                                </td>
                                 <td class="text-end small text-nowrap">@Size(v.Size)</td>
                                 <td class="small text-nowrap">@v.Built.ToString("yyyy-MM-dd HH:mm")</td>
                                 <td>@if (v.Pending) { <span class="badge text-bg-warning">queued</span> }</td>
@@ -159,12 +175,71 @@ else
                                     }
                                 </td>
                             </tr>
+                            @if (open && chapterLists.TryGetValue(v.FileName, out var chapters))
+                            {
+                                <tr>
+                                    <td colspan="5" class="ps-4 pe-3 bg-body-tertiary">
+                                        @if (chapters.Count == 0)
+                                        {
+                                            <div class="small text-body-secondary py-1">No saved chapters for this volume.</div>
+                                        }
+                                        else
+                                        {
+                                            <table class="table table-sm table-hover align-middle mb-0 small bg-transparent">
+                                                <thead><tr><th class="text-end">#</th><th>Title</th><th class="text-end">Size</th><th>Saved</th><th></th></tr></thead>
+                                                <tbody>
+                                                    @foreach (var c in chapters)
+                                                    {
+                                                        <tr>
+                                                            <td class="text-end text-nowrap">@c.Number</td>
+                                                            <td>@c.Title</td>
+                                                            <td class="text-end text-nowrap">@Size(c.Size)</td>
+                                                            <td class="text-nowrap">@c.SavedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                                            <td class="text-end"><button class="btn btn-sm btn-outline-primary py-0" @onclick="() => OpenChapter(c.Number)">View</button></td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        }
+                                    </td>
+                                </tr>
+                            }
                         }
                     </tbody>
                 </table>
             </div>
         }
     </div>
+
+    @if (viewing != null)
+    {
+        <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="chapter-title" @onkeydown="ChapterKey">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="chapter-title">@viewing.Chapter.Title</h2>
+                        <button type="button" class="btn-close" aria-label="Close" @onclick="CloseChapter"></button>
+                    </div>
+                    <div class="modal-body p-0">
+                        @* The chapter is the site's HTML: shown in a sandbox (no scripts, no access to this page). *@
+                        <iframe class="w-100 border-0 d-block" style="height: 70vh" sandbox="" srcdoc="@viewerDocument" title="@viewing.Chapter.Title"></iframe>
+                    </div>
+                    <div class="modal-footer justify-content-between">
+                        <div class="small text-body-secondary">
+                            Chapter @viewing.Chapter.Number · @viewing.TextLength.ToString("N0") characters of text · saved @viewing.Chapter.SavedAt.ToString("yyyy-MM-dd HH:mm")
+                            @if (viewing.Chapter.Url.Length > 0) { <span> · <a href="@viewing.Chapter.Url" target="_blank" rel="noreferrer">original page</a></span> }
+                        </div>
+                        <div>
+                            <button class="btn btn-sm btn-outline-secondary" disabled="@(viewing.Previous == null)" @onclick="() => OpenChapter(viewing.Previous)">‹ Previous</button>
+                            <button class="btn btn-sm btn-outline-secondary ms-1" disabled="@(viewing.Next == null)" @onclick="() => OpenChapter(viewing.Next)">Next ›</button>
+                            <button class="btn btn-sm btn-secondary ms-2" @onclick="CloseChapter">Close</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="modal-backdrop show"></div>
+    }
 
     @if (job != null)
     {
@@ -211,6 +286,10 @@ else
     private int? maxChapters;
     private bool upload = true;
     private string? message;
+    private readonly HashSet<string> expanded = new();
+    private readonly Dictionary<string, IReadOnlyList<ChapterRow>> chapterLists = new();
+    private ChapterView? viewing;
+    private string viewerDocument = "";
 
     protected override void OnParametersSet() => Reload();
 
@@ -227,6 +306,13 @@ else
         lastResult = Runs.History.LastResult(novel.NovelIdentifier);
         volumes = Volumes.List(NovelStore.RootDirectory, novel.NovelIdentifier);
         calibreOn = Runs.UploadsEnabled;
+        // Keep open chapter lists current (a run may have added chapters); drop volumes that are gone.
+        expanded.RemoveWhere(name => volumes.All(v => v.FileName != name));
+        chapterLists.Clear();
+        foreach (var v in volumes.Where(v => expanded.Contains(v.FileName) && v.FirstChapter != null))
+        {
+            chapterLists[v.FileName] = ChapterViewer.ChaptersIn(NovelStore.RootDirectory, novel.NovelIdentifier, v.FirstChapter!.Value);
+        }
 
         var newLogs = Runs.History.Logs(novel.NovelIdentifier);
         // Show the newest log by default, and switch to it when a job has just finished.
@@ -266,6 +352,38 @@ else
     {
         confirmUpload = null;
         Start(JobKind.Upload, new RunOptions(DryRun: dryRun, Volumes: new[] { fileName }));
+    }
+
+    private void ToggleVolume(VolumeFile volume)
+    {
+        if (!expanded.Remove(volume.FileName)) { expanded.Add(volume.FileName); }
+        Reload();
+    }
+
+    private void OpenChapter(int? number)
+    {
+        if (novel == null || number == null) { return; }
+        var chapter = ChapterViewer.Read(NovelStore.RootDirectory, novel.NovelIdentifier, number.Value);
+        if (chapter == null)
+        {
+            message = $"Chapter {number} isn't saved (or its file is missing).";
+            return;
+        }
+        viewing = chapter;
+        viewerDocument = ChapterViewer.Document(chapter.Chapter.Title, chapter.BodyHtml, novel.CSS);
+    }
+
+    private void CloseChapter()
+    {
+        viewing = null;
+        viewerDocument = "";
+    }
+
+    private void ChapterKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") { CloseChapter(); }
+        else if (e.Key == "ArrowLeft") { OpenChapter(viewing?.Previous); }
+        else if (e.Key == "ArrowRight") { OpenChapter(viewing?.Next); }
     }
 
     private static string Size(long bytes) => bytes >= 1024 * 1024 ? $"{bytes / 1024.0 / 1024.0:0.0} MB" : $"{bytes / 1024.0:0} KB";

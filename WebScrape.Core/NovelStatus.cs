@@ -35,10 +35,11 @@ namespace WebScrape
             }).ToList();
         }
 
-        /// <summary>"Fenrirealm", "Fenrirealm (Custom)", "Fenrirealm (Custom, older)" or "-" for no profile.</summary>
+        /// <summary>"Fenrirealm", "Fenrirealm (Custom)", "Fenrirealm (Custom, older)", "X (unknown site)" or "-" for no profile.</summary>
         public static string SiteLabel(string site, SiteProfileSet sites)
         {
             if (site.Length == 0) { return "-"; }
+            if (!sites.HasSite(site)) { return $"{site} (unknown site)"; }
             if (!sites.Overrides.TryGetValue(site, out var o) || o.Mode != OverrideMode.Custom) { return site; }
             var stale = sites.Stock.TryGetValue(site, out var stock) && o.BasedOnVersion < stock.Version;
             return stale ? $"{site} (Custom, older)" : $"{site} (Custom)";

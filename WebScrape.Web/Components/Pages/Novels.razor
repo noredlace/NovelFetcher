@@ -61,11 +61,13 @@
         {
             var novel = snapshot.Find(row.Novel);
             var job = Runs.ActiveJob(row.Novel);
-            <tr>
+            var unavailable = novel?.Unavailable;
+            <tr class="@(unavailable != null ? "opacity-50" : null)" title="@(unavailable != null ? $"Can't run: {unavailable}" : null)">
                 <td>
                     <a href="novels/@Uri.EscapeDataString(row.Novel)">@(novel?.NovelName is { Length: > 0 } name ? name : row.Novel)</a>
                     <div class="small text-body-secondary">
                         @row.Novel
+                        @if (unavailable != null) { <span class="badge text-bg-secondary ms-1">unavailable</span> }
                         @if (row.Enabled) { <span class="badge badge-neutral border ms-1">enabled</span> }
                         @if (row.Upload && calibreOn) { <span class="badge badge-neutral border ms-1">uploads</span> }
                         @if (row.PendingUploads > 0) { <span class="badge text-bg-warning ms-1">@row.PendingUploads to upload</span> }
@@ -84,6 +86,10 @@
                         <button class="btn btn-sm btn-outline-danger" disabled="@job.StopRequested" @onclick="() => Stop(row.Novel)">
                             @(job.StopRequested ? "Stopping..." : "Stop")
                         </button>
+                    }
+                    else if (unavailable != null)
+                    {
+                        <button class="btn btn-sm btn-outline-secondary" disabled title="Can't run: @unavailable">Run</button>
                     }
                     else if (novel != null)
                     {
@@ -112,8 +118,9 @@
     private bool calibreOn;
     private string? message;
 
-    /// <summary>Enabled novels, novels with progress and anything running; all with "Show all".</summary>
-    private IEnumerable<NovelStatus> Visible => rows.Where(r => showAll || r.Enabled || r.ChaptersSaved > 0 || Runs.ActiveJob(r.Novel) != null);
+    /// <summary>Enabled novels, novels with progress, anything running and unavailable ones (to fix); all with "Show all".</summary>
+    private IEnumerable<NovelStatus> Visible => rows.Where(r => showAll || r.Enabled || r.ChaptersSaved > 0 || Runs.ActiveJob(r.Novel) != null
+        || snapshot.Find(r.Novel)?.Unavailable != null);
 
     protected override void Reload()
     {

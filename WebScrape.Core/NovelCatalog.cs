@@ -27,7 +27,10 @@ namespace WebScrape
         public static List<Novel> LoadFrom(string stockPath, string? localPath, SiteProfileSet sites, IScrapeLog? log = null) =>
             ApplySites(LoadRaw(stockPath, localPath), sites, log);
 
-        /// <summary>Fill each novel's empty site settings from its site profile. Throws for a site that doesn't exist.</summary>
+        /// <summary>
+        /// Fill each novel's empty site settings from its site profile. A novel whose site doesn't exist (e.g. a stock site
+        /// that only a newer build has) is kept but marked Unavailable with a warning, so the rest of the list still works.
+        /// </summary>
         public static List<Novel> ApplySites(List<Novel> novels, SiteProfileSet sites, IScrapeLog? log = null)
         {
             foreach (var warning in sites.Warnings()) { log?.Warn("", warning); }
@@ -36,12 +39,17 @@ namespace WebScrape
                 if (novel.Site.Length == 0) { continue; }
                 if (!sites.HasSite(novel.Site))
                 {
-                    throw new InvalidOperationException($"Novel '{novel.NovelIdentifier}' uses site '{novel.Site}', which isn't a known site ({string.Join(", ", sites.Names)}).");
+                    novel.Unavailable = UnknownSiteReason(novel.Site, sites);
+                    log?.Warn(novel.NovelIdentifier, $"Novel '{novel.NovelIdentifier}' can't run: {novel.Unavailable}");
+                    continue;
                 }
                 novel.ApplySiteProfile(sites.Effective(novel.Site));
             }
             return novels;
         }
+
+        public static string UnknownSiteReason(string site, SiteProfileSet sites) =>
+            $"its site '{site}' isn't a known site profile ({string.Join(", ", sites.Names)}). Update the app if it's a new stock site, add the site on the Sites page, or pick another site in Edit.";
 
         /// <summary>Stock + local novel files exactly as written (no site profiles applied): what the import seeds from.</summary>
         public static List<Novel> LoadRaw(string stockPath, string? localPath)

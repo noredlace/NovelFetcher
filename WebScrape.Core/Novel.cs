@@ -58,6 +58,13 @@ namespace WebScrape
         /// sets its own XPaths. The profile fills in any XPath/selector/CSS the novel leaves empty.
         /// </summary>
         public string Site { get; set; } = "";
+        /// <summary>
+        /// Why this novel can't run right now (its Site isn't a known site profile, e.g. a stock site this build doesn't
+        /// have yet), or null. Set while loading, never stored. It still shows in the lists, its chapters and volumes can
+        /// still be viewed, downloaded and rebuilt; only runs are refused (RunService).
+        /// </summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public string? Unavailable { get; set; }
         /// <summary>Free-form notes (old URLs, why a setting is what it is). Not used by the scraper.</summary>
         public List<string> Notes { get; set; } = new();
 

@@ -69,6 +69,8 @@ namespace WebScrape
             options ??= RunOptions.None;
             var id = novel.NovelIdentifier;
             if (id.Length == 0) { refusal = "The novel has no NovelIdentifier."; return null; }
+            // A novel on an unknown site has no XPaths to scrape with; building and uploading saved volumes still work.
+            if (kind == JobKind.Run && novel.Unavailable != null) { refusal = $"{id} can't run: {novel.Unavailable}"; return null; }
 
             // The Calibre switch: off means no upload of any kind (checks included, they log in to the server).
             var uploadsOff = !UploadsEnabled;
