@@ -76,6 +76,15 @@ public class ChapterWaitTests
         Assert.StartsWith(start, Novel.LockedMessage(title == null ? null : new PageSnapshot(title, 10, 1), previous, "u"));
 
     [Fact]
+    public void TheBrowserFailedMessage_KeepsTheFirstLineAndSaysWhereTheNextRunResumes()
+    {
+        var ex = new OpenQA.Selenium.WebDriverException("request timed out after 60 seconds.\n ---> inner stack");
+        var msg = Novel.BrowserFailedMessage(ex, new NovelState { LastChapterNumber = 412, LastChapterUrl = "u" });
+        Assert.Equal("the browser stopped responding (request timed out after 60 seconds.); the next run resumes after chapter 412.", msg);
+        Assert.Contains("starts from the beginning", Novel.BrowserFailedMessage(ex, new NovelState()));
+    }
+
+    [Fact]
     public void FirstPage_ReadyOnceTheSameSnapshotIsSeenTwice()
     {
         var (result, reads, _) = Run(null, null, null, Chapter1, Chapter1);

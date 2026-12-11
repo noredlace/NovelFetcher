@@ -67,7 +67,7 @@ Everything is edited in the web UI and kept in the app's database (`novels/websc
   `config/novels.json` in the repo is only the starter list: a fresh install imports it once, then the database is
   the list.
 - **Sites:** a site profile says where a site's chapter title, chapter text and Next button are, so a novel on that
-  site only needs its name and first chapter. Stock profiles (Fenrirealm, JadeScrolls, AsuraScans) are in
+  site only needs its name and first chapter. Stock profiles (Fenrirealm, JadeScrolls, AsuraScans, PenguinSquad) are in
   `config/sites.json` in the repo and arrive with app updates. For a site the app doesn't know, use "Add site" on the
   Sites page. Before saving, "Test a chapter page" opens one chapter in Chrome with the settings as typed and shows
   the title and chapter number it found, how much text it kept, how the text starts and ends, and whether it found

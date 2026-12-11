@@ -248,7 +248,14 @@ namespace WebScrape
             var store = new NovelStore(NovelIdentifier);
             var state = store.LoadState() ?? new NovelState { NovelIdentifier = NovelIdentifier };
 
-            var newChapterNumbers = Cancelled() ? new List<int>() : ScrapeNewChapters(store, state, driverExecutablePath);
+            var newChapterNumbers = new List<int>();
+            if (!Cancelled())
+            {
+                // A hung or crashed browser (e.g. ChromeDriver not answering for 60s) ends the run like any other
+                // stop: the chapters saved before it are kept, and their volumes are still built and queued below.
+                try { ScrapeNewChapters(store, state, driverExecutablePath, newChapterNumbers); }
+                catch (WebDriverException ex) { Stop(BrowserFailedMessage(ex, state)); }
+            }
             var built = new List<string>();
 
             if (newChapterNumbers.Count == 0)
@@ -294,10 +301,12 @@ namespace WebScrape
             };
         }
 
-        /// <summary>Scrape new chapters (see ScrapeWebNovel); returns the chapter numbers saved this run.</summary>
-        private List<int> ScrapeNewChapters(NovelStore store, NovelState state, string driverExecutablePath)
+        /// <summary>
+        /// Scrape new chapters (see ScrapeWebNovel), adding each saved chapter's number to `newChapterNumbers` as it's
+        /// saved, so the caller still has them if the browser fails partway.
+        /// </summary>
+        private List<int> ScrapeNewChapters(NovelStore store, NovelState state, string driverExecutablePath, List<int> newChapterNumbers)
         {
-            var newChapterNumbers = new List<int>();
 
             using (var driver = UndetectedChromeDriver.Create(driverExecutablePath: driverExecutablePath))
             {
@@ -624,6 +633,14 @@ namespace WebScrape
             var which = number != null ? $"chapter {number}" : "the next chapter";
             if (title.Length > 0) { which += $" '{title}'"; }
             return $"{which} is locked ({url}). Nothing saved for it; runs stop here until it's free.";
+        }
+
+        /// <summary>Why the run stopped when the browser failed: the error's first line, and where the next run resumes.</summary>
+        public static string BrowserFailedMessage(Exception ex, NovelState state)
+        {
+            var first = ex.Message.Split('\n', 2)[0].Trim();
+            var resume = state.HasProgress ? $"the next run resumes after chapter {state.LastChapterNumber}" : "the next run starts from the beginning";
+            return $"the browser stopped responding ({first}); {resume}.";
         }
 
         /// <summary>Click the Next button with JavaScript (works even when it's scrolled out of view). False if there's none.</summary>

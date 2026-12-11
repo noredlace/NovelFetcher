@@ -44,5 +44,22 @@
       "Checked against chapters 0, 1 and 861 with plain HTTP on 2026-12-07",
       "LockedSelector (2026-12-08): locked (paid) chapters show a 'shard' unlock screen drawn in the browser, with no title or paragraphs; the page's data says isLocked/shardCost and the tab title is 'Premium | Asura Scans'. Found on Noble Lady chapter 121; runs now stop there at once"
     ]
+  },
+  "PenguinSquad": {
+    "Version": 20261211,
+    "TitleXPath": "//article[not(ancestor::*[contains(@style,'display: none')])]/header",
+    "BodyXPath": "//article[not(ancestor::*[contains(@style,'display: none')])]//div[contains(@class,'reader-content')]",
+    "NextButtonXPath": "//a[starts-with(@aria-label,'Next chapter')][not(ancestor::*[contains(@style,'display: none')])]",
+    "ExcludedSelectors": [ "p.sr-only" ],
+    "LockedSelector": "article a[href^=\"/register?redirect=\"], article a[href^=\"/login?redirect=\"]",
+    "Notes": [
+      "penguin-squad.com/novels/<slug>/<chapter-slug> (Next.js). Chapter URLs are slugs of the chapter name, not numbers.",
+      "Each chapter is an <article>: header with a 'Chapter N' line + an h1 name (TitleXPath takes the whole header, so the number parses), then div.reader-content with one <p data-line> per line.",
+      "Pages visited earlier stay in the page inside <div style=\"display: none !important\">, so every XPath skips anything under such a wrapper.",
+      "Next is the top-bar link labelled 'Next chapter (N)'; the first chapter's Previous is a disabled button 'No previous chapter'.",
+      "ExcludedSelectors: the screen-reader-only copyright line at the start and end of every chapter.",
+      "LockedSelector: premium chapters (a 'Premium' badge next to 'Chapter N') show ~10 teaser paragraphs (~1,300 chars, more than MinChapterTextLength, so the length check alone would save the teaser) and an unlock box with 'Create free account' (/register?redirect=...) and 'Sign in'/'Subscribe' (/login?redirect=...) links. Scoped to the article: every page has a Sign In link in the site header. Seen on My Dad is the Zenith chapter 295.",
+      "Built from saved pages of My Dad is the Zenith chapters 1, 3 and 295 (locked) on 2026-12-11; the newest chapter (no Next) not seen yet."
+    ]
   }
 }
