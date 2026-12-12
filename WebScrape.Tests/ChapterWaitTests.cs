@@ -146,6 +146,47 @@ public class ChapterWaitTests
     }
 
     [Fact]
+    public void ThePageReport_SaysWhichCheckFailed()
+    {
+        var report = PageReport.From(new Dictionary<string, object?>
+        {
+            ["readyState"] = "interactive", ["pageTitle"] = "Absolute Regression - Chapter 893 - Fenrir Realm",
+            ["titleText"] = null, ["bodyTextLength"] = 0L, ["notReady"] = false, ["textStart"] = "Just a moment...",
+        });
+
+        Assert.Equal("page still loading (readyState 'interactive'); tab title 'Absolute Regression - Chapter 893 - Fenrir Realm'; "
+            + "title XPath: no match; body XPath: 0 chars of text; page text starts 'Just a moment...'", report.Describe());
+    }
+
+    [Fact]
+    public void ThePageReport_NamesTheTitleAndThePlaceholder_AndShortensLongText()
+    {
+        var report = PageReport.From(new Dictionary<string, object?>
+        {
+            ["readyState"] = "complete", ["pageTitle"] = "T", ["titleText"] = "Chapter 893\n·Drive", ["bodyTextLength"] = -1L,
+            ["notReady"] = true, ["textStart"] = new string('x', 300),
+        });
+
+        var line = report.Describe();
+        Assert.StartsWith("page loaded; tab title 'T'; title XPath: 'Chapter 893 ·Drive'; body XPath: no match; loading placeholder showing; ", line);
+        Assert.EndsWith("...'", line);
+        Assert.Equal("page loaded; tab title ''; title XPath: no match; body XPath: no match; no visible text",
+            PageReport.From(new Dictionary<string, object?> { ["readyState"] = "complete" }).Describe());
+        Assert.Equal("page still loading (readyState ''); tab title ''; title XPath: no match; body XPath: no match; no visible text",
+            PageReport.From(null).Describe());
+    }
+
+    [Theory]
+    [InlineData(WaitOutcome.Missing, "https://f/series/ar/893", "https://f/series/ar/892", true)]
+    [InlineData(WaitOutcome.Missing, "https://f/series/ar/892/", "https://f/series/ar/892", false)] // didn't go anywhere
+    [InlineData(WaitOutcome.Missing, "https://f/series/ar/1", null, false)]                          // first page, no Next clicked
+    [InlineData(WaitOutcome.Unchanged, "https://f/series/ar/893", "https://f/series/ar/892", false)]
+    [InlineData(WaitOutcome.Ready, "https://f/series/ar/893", "https://f/series/ar/892", false)]
+    [InlineData(WaitOutcome.Locked, "https://f/auth/login", "https://f/series/ar/894", false)]
+    public void AChapterThatDidntLoadAfterNext_IsOpenedDirectlyOnce(WaitOutcome outcome, string current, string? previous, bool reload) =>
+        Assert.Equal(reload, Novel.ShouldReloadAfterNext(outcome, current, previous));
+
+    [Fact]
     public void ABriefBlankWhileStillOnTheOldChapter_IsStillUnchanged()
     {
         var (result, _, _) = Run(Chapter1, Chapter1, null, Chapter1);

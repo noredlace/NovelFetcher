@@ -128,3 +128,62 @@ namespace WebScrape
         ";
     }
 }
+
+namespace WebScrape
+{
+    /// <summary>
+    /// What a page showed when no chapter could be read from it, for the run log: so a stop on a machine nobody is
+    /// watching (the Unraid container) says which check failed instead of only "couldn't find the chapter".
+    /// </summary>
+    public sealed record PageReport(string ReadyState, string PageTitle, string? TitleText, int? BodyTextLength, bool NotReady, string TextStart)
+    {
+        /// <summary>
+        /// JavaScript returning the report's fields. arguments[0] = title XPath, arguments[1] = body XPath,
+        /// arguments[2] = not-ready CSS selector ('' = none).
+        /// </summary>
+        public const string Script = @"
+            var find = function (xpath) {
+                try { return document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue; }
+                catch (e) { return null; }
+            };
+            var title = find(arguments[0]);
+            var body = find(arguments[1]);
+            var text = (document.body && document.body.innerText) || '';
+            return {
+                readyState: document.readyState,
+                pageTitle: document.title || '',
+                titleText: title ? (title.innerText || title.textContent || '') : null,
+                bodyTextLength: body ? (body.textContent || '').trim().length : -1,
+                notReady: !!(arguments[2] && document.querySelector(arguments[2])),
+                textStart: text.replace(/\s+/g, ' ').trim().slice(0, 200)
+            };
+        ";
+
+        /// <summary>The report from what Script returned (missing fields read as empty).</summary>
+        public static PageReport From(IDictionary<string, object?>? found)
+        {
+            string Text(string key) => found != null && found.TryGetValue(key, out var v) && v != null ? v.ToString() ?? "" : "";
+            var titleText = found != null && found.TryGetValue("titleText", out var t) && t != null ? t.ToString() : null;
+            var length = int.TryParse(Text("bodyTextLength"), out var n) && n >= 0 ? n : (int?)null;
+            var notReady = found != null && found.TryGetValue("notReady", out var r) && r is true;
+            return new PageReport(Text("readyState"), Text("pageTitle"), titleText, length, notReady, Text("textStart"));
+        }
+
+        /// <summary>One line: page state, tab title, what each XPath found, the loading placeholder, how the text starts.</summary>
+        public string Describe()
+        {
+            var parts = new List<string>
+            {
+                ReadyState == "complete" ? "page loaded" : $"page still loading (readyState '{ReadyState}')",
+                $"tab title '{Shorten(PageTitle, 80)}'",
+                TitleText == null ? "title XPath: no match" : $"title XPath: '{Shorten(TitleText.Replace('\n', ' ').Trim(), 80)}'",
+                BodyTextLength == null ? "body XPath: no match" : $"body XPath: {BodyTextLength} chars of text",
+            };
+            if (NotReady) { parts.Add("loading placeholder showing"); }
+            parts.Add(TextStart.Length == 0 ? "no visible text" : $"page text starts '{Shorten(TextStart, 200)}'");
+            return string.Join("; ", parts);
+        }
+
+        private static string Shorten(string text, int max) => text.Length <= max ? text : text[..(max - 3)] + "...";
+    }
+}
