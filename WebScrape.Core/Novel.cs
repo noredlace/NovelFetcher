@@ -316,6 +316,7 @@ namespace WebScrape
 
                 int? previousNumber = null;
                 PageSnapshot? previousPage = null;
+                string? previousUrl = null; // the chapter Next was clicked on
 
                 if (state.HasProgress)
                 {
@@ -331,6 +332,7 @@ namespace WebScrape
                     }
                     if (resume.Snapshot == null)
                     {
+                        ReportPage(js);
                         Stop(NotLoadedMessage(driver.Url, IsStillLoading(js), NotReadySelector));
                         return newChapterNumbers;
                     }
@@ -345,6 +347,7 @@ namespace WebScrape
 
                     previousNumber = state.LastChapterNumber;
                     previousPage = resume.Snapshot;
+                    previousUrl = driver.Url;
                     if (Cancelled()) { return newChapterNumbers; }
                     if (!ClickNext(driver, js)) { UpToDate("Up to date: no Next button after the last saved chapter."); return newChapterNumbers; }
                 }
@@ -358,6 +361,18 @@ namespace WebScrape
                 {
                     // Wait until the page shows a different chapter than the one we just saved (replaces a fixed 5s sleep).
                     var wait = WaitForChapter(js, previousPage);
+                    if (ShouldReloadAfterNext(wait.Outcome, driver.Url, previousUrl))
+                    {
+                        // Seen on the Unraid container (fenrirealm 893, 2026-12-11): after Next the new chapter never
+                        // showed, yet the same address opened directly (Sites -> Test a chapter page) loads fine. Try that once.
+                        ReportPage(js);
+                        var url = driver.Url;
+                        Warn($"the chapter after {previousNumber} didn't load after clicking Next; opening {url} directly once.");
+                        driver.Navigate().GoToUrl(url);
+                        wait = WaitForChapter(js, previousPage);
+                        // Still the old chapter after opening the new address isn't "up to date"; it's a page that didn't load.
+                        if (wait.Outcome == WaitOutcome.Unchanged) { wait = new WaitResult(WaitOutcome.Missing, null); }
+                    }
                     if (wait.Outcome == WaitOutcome.Locked)
                     {
                         // E.g. Asura's "shard" unlock screen: no chapter text at all, so this used to wait 30s and stop as "couldn't find".
@@ -366,6 +381,7 @@ namespace WebScrape
                     }
                     if (wait.Outcome == WaitOutcome.Missing || wait.Snapshot == null)
                     {
+                        ReportPage(js);
                         Stop(NotLoadedMessage(driver.Url, IsStillLoading(js), NotReadySelector));
                         break;
                     }
@@ -436,6 +452,7 @@ namespace WebScrape
                     newChapterNumbers.Add(number.Value);
                     previousNumber = number;
                     previousPage = wait.Snapshot;
+                    previousUrl = driver.Url;
 
                     // Stop before clicking Next on the last chapter, so we don't load a page we won't scrape
                     if (RunFirstChapterOnly || newChapterNumbers.Count >= Loop)
@@ -624,6 +641,26 @@ namespace WebScrape
         public static string NotLoadedMessage(string url, bool stillLoading, string notReadySelector) => stillLoading
             ? $"the chapter at {url} was still loading after {ChapterWait.DefaultTimeout.TotalSeconds:0}s (the site's loading placeholder '{notReadySelector}' never went away). Nothing saved for it; the next run tries again."
             : $"couldn't find the chapter title/text on {url} within {ChapterWait.DefaultTimeout.TotalSeconds:0}s.";
+
+        /// <summary>
+        /// After clicking Next: open the new address directly once when the page went somewhere else but no chapter
+        /// showed there. Not on the first page (nothing was clicked) or when the address didn't change (reloading would
+        /// only show the chapter we left).
+        /// </summary>
+        public static bool ShouldReloadAfterNext(WaitOutcome outcome, string currentUrl, string? previousUrl) =>
+            outcome == WaitOutcome.Missing && previousUrl != null
+            && !string.Equals(currentUrl.TrimEnd('/'), previousUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Log what the page showed (PageReport) before a "couldn't find the chapter" stop.</summary>
+        private void ReportPage(IJavaScriptExecutor js)
+        {
+            try
+            {
+                var found = js.ExecuteScript(PageReport.Script, TitleXPath, BodyXPath, NotReadySelector) as IDictionary<string, object?>;
+                Warn($"what the page showed: {PageReport.From(found).Describe()}");
+            }
+            catch (WebDriverException) { }
+        }
 
         /// <summary>True when NotReadySelector is set and the page still shows it.</summary>
         private bool IsStillLoading(IJavaScriptExecutor js)
