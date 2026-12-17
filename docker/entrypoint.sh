@@ -13,7 +13,21 @@ USER_NAME=scraper
 HOME_DIR=/home/$USER_NAME
 
 start_app() {
-    Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
+    # Xvfb, restarted whenever it exits. Seen on Unraid (2026-12-17): `docker restart` keeps /tmp, so the previous
+    # Xvfb's lock and socket were still there; the new one quit at once ("Server is already active for display 99"),
+    # the stale socket fooled the wait below, and every Chrome launch then timed out at session creation. So remove
+    # them before the first start (before the wait) and before every restart. The loop also reaps Xvfb (the app,
+    # which becomes its parent after exec, wouldn't).
+    rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
+    (
+        while :; do
+            rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
+            echo "$(date '+%F %T') starting Xvfb" >>/tmp/xvfb.log
+            Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp >>/tmp/xvfb.log 2>&1 || true
+            echo "$(date '+%F %T') Xvfb exited; restarting in 2 s" >>/tmp/xvfb.log
+            sleep 2
+        done
+    ) &
     # Wait (up to 5 s) for the display before Chrome could need it.
     i=0
     while [ ! -e /tmp/.X11-unix/X99 ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
